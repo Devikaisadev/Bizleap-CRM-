@@ -6,9 +6,9 @@
  *   or n8n webhook secrets in frontend environment variables or source code.
  */
 
-export const API_CONFIG = {
-  baseUrl: (import.meta.env.VITE_API_BASE_URL as string | undefined) || 'http://localhost:4000',
-};
+import { API_CONFIG } from '../config/api';
+
+export { API_CONFIG };
 
 export class ApiError extends Error {
   status: number;
@@ -26,6 +26,13 @@ export async function apiRequest<T>(
   path: string,
   init?: RequestInit & { timeoutMs?: number }
 ): Promise<T> {
+  if (!API_CONFIG.baseUrl) {
+    throw new ApiError(
+      'Frontend API base URL (VITE_API_BASE_URL) is not configured.',
+      500,
+      'CONFIG_ERROR'
+    );
+  }
   const url = `${API_CONFIG.baseUrl.replace(/\/$/, '')}${path}`;
   const controller = new AbortController();
   const timeoutMs = init?.timeoutMs ?? 20000;
