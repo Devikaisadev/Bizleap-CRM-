@@ -1,5 +1,5 @@
 import { Ban, Mail, MessageCircle, PauseCircle, PlayCircle } from 'lucide-react';
-import { STATUS_STYLE_MAP } from '../data/mockLeads';
+import { STATUS_STYLE_MAP } from '../constants/leadStyles';
 import { LeadStatus } from '../types/lead';
 
 interface StatusBadgeProps {

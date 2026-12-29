@@ -83,9 +83,12 @@ export function LeadsPage({
     totalPages: 1,
   });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const [showFilters, setShowFilters] = useState(true);
   const [assignModalLead, setAssignModalLead] = useState<Lead | null>(null);
   const [selectedOwner, setSelectedOwner] = useState<string>('Unassigned');
+  const [assignSubmitting, setAssignSubmitting] = useState(false);
   const [optOutTarget, setOptOutTarget] = useState<Lead | null>(null);
 
   useEffect(() => {
@@ -99,10 +102,16 @@ export function LeadsPage({
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setError(null);
     leadService
       .getLeads(filters)
       .then((res) => {
         if (active) setData(res);
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Failed to load leads.');
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -110,7 +119,16 @@ export function LeadsPage({
     return () => {
       active = false;
     };
-  }, [filters, refreshToken]);
+  }, [filters, refreshToken, retryCount]);
+
+  useEffect(() => {
+    if (!assignModalLead) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !assignSubmitting) setAssignModalLead(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [assignModalLead, assignSubmitting]);
 
   const updateFilter = <K extends keyof LeadListFilters>(key: K, value: LeadListFilters[K]) => {
     setFilters((prev) => ({
@@ -163,6 +181,13 @@ export function LeadsPage({
     );
   };
 
+  const getAriaSort = (
+    field: NonNullable<LeadListFilters['sortBy']>
+  ): 'ascending' | 'descending' | 'none' => {
+    if (filters.sortBy !== field) return 'none';
+    return filters.sortDir === 'asc' ? 'ascending' : 'descending';
+  };
+
   const handleOpenAssign = (lead: Lead) => {
     setAssignModalLead(lead);
     setSelectedOwner(lead.assignedTo);
@@ -170,8 +195,13 @@ export function LeadsPage({
 
   const handleConfirmAssign = async () => {
     if (!assignModalLead) return;
-    await onAssignOwner(assignModalLead.id, selectedOwner);
-    setAssignModalLead(null);
+    setAssignSubmitting(true);
+    try {
+      await onAssignOwner(assignModalLead.id, selectedOwner);
+      setAssignModalLead(null);
+    } finally {
+      setAssignSubmitting(false);
+    }
   };
 
   const handleConfirmOptOut = async () => {
@@ -396,7 +426,7 @@ export function LeadsPage({
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-biz-border bg-biz-bg/70 text-xs font-semibold uppercase tracking-wide text-biz-charcoal-muted">
-                <th className="px-5 py-3.5">
+                <th className="px-5 py-3.5" aria-sort={getAriaSort('name')}>
                   <button
                     type="button"
                     onClick={() => toggleSort('name')}
@@ -407,7 +437,7 @@ export function LeadsPage({
                   </button>
                 </th>
                 <th className="px-4 py-3.5">Source</th>
-                <th className="px-4 py-3.5">
+                <th className="px-4 py-3.5" aria-sort={getAriaSort('status')}>
                   <button
                     type="button"
                     onClick={() => toggleSort('status')}
@@ -418,7 +448,7 @@ export function LeadsPage({
                   </button>
                 </th>
                 <th className="px-4 py-3.5">Owner</th>
-                <th className="px-4 py-3.5">
+                <th className="px-4 py-3.5" aria-sort={getAriaSort('lastActivity')}>
                   <button
                     type="button"
                     onClick={() => toggleSort('lastActivity')}
@@ -428,7 +458,7 @@ export function LeadsPage({
                     {renderSortIcon('lastActivity')}
                   </button>
                 </th>
-                <th className="px-4 py-3.5">
+                <th className="px-4 py-3.5" aria-sort={getAriaSort('nextFollowUpAt')}>
                   <button
                     type="button"
                     onClick={() => toggleSort('nextFollowUpAt')}
@@ -446,6 +476,20 @@ export function LeadsPage({
                 <tr>
                   <td colSpan={7} className="px-6 py-12 text-center text-biz-charcoal-muted">
                     Loading leads...
+                  </td>
+                </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan={7} className="px-6 py-12 text-center">
+                    <p className="text-sm font-medium text-[#6E3B3B]">Unable to load leads</p>
+                    <p className="mt-1 text-xs text-biz-charcoal-muted">{error}</p>
+                    <button
+                      type="button"
+                      onClick={() => setRetryCount((c) => c + 1)}
+                      className="mt-4 rounded-lg bg-biz-yellow px-3.5 py-1.5 text-xs font-semibold text-biz-charcoal hover:bg-biz-yellow-hover"
+                    >
+                      Retry
+                    </button>
                   </td>
                 </tr>
               ) : data.items.length === 0 ? (
@@ -837,17 +881,19 @@ export function LeadsPage({
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
+                disabled={assignSubmitting}
                 onClick={() => setAssignModalLead(null)}
-                className="rounded-lg border border-biz-border bg-white px-3.5 py-2 text-sm font-medium text-biz-charcoal hover:bg-biz-bg"
+                className="rounded-lg border border-biz-border bg-white px-3.5 py-2 text-sm font-medium text-biz-charcoal hover:bg-biz-bg disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="button"
+                disabled={assignSubmitting}
                 onClick={handleConfirmAssign}
-                className="rounded-lg bg-biz-yellow px-3.5 py-2 text-sm font-semibold text-biz-charcoal hover:bg-biz-yellow-hover"
+                className="rounded-lg bg-biz-yellow px-3.5 py-2 text-sm font-semibold text-biz-charcoal hover:bg-biz-yellow-hover disabled:opacity-60"
               >
-                Save Owner
+                {assignSubmitting ? 'Saving...' : 'Save Owner'}
               </button>
             </div>
           </div>

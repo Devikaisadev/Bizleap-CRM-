@@ -10,7 +10,7 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
-import { STATUS_STYLE_MAP } from '../data/mockLeads';
+import { STATUS_STYLE_MAP } from '../constants/leadStyles';
 import { LEAD_STATUSES, Lead, LeadStatus } from '../types/lead';
 import {
   formatDateTime,
@@ -23,6 +23,9 @@ import { StatusBadge } from '../components/StatusBadge';
 
 interface DashboardPageProps {
   leads: Lead[];
+  loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   onViewLead: (leadId: string) => void;
   onFilterByStatus: (status: LeadStatus) => void;
   onNavigateToLeads: () => void;
@@ -31,6 +34,9 @@ interface DashboardPageProps {
 
 export function DashboardPage({
   leads,
+  loading = false,
+  error = null,
+  onRetry,
   onViewLead,
   onFilterByStatus,
   onNavigateToLeads,
@@ -94,6 +100,43 @@ export function DashboardPage({
         return <CheckCircle2 className="h-3.5 w-3.5 text-biz-charcoal" aria-hidden="true" />;
     }
   };
+
+  if (loading && leads.length === 0) {
+    return (
+      <div className="space-y-6" aria-busy="true" aria-label="Loading dashboard">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="h-28 animate-pulse rounded-xl border border-biz-border bg-white p-5 shadow-card"
+            />
+          ))}
+        </div>
+        <div className="h-64 animate-pulse rounded-xl border border-biz-border bg-white p-6 shadow-card" />
+      </div>
+    );
+  }
+
+  if (error && leads.length === 0) {
+    return (
+      <div
+        role="alert"
+        className="rounded-xl border border-[#E2CECE] bg-[#FDF8F8] p-8 text-center shadow-card"
+      >
+        <p className="text-sm font-semibold text-[#6E3B3B]">Unable to load dashboard data</p>
+        <p className="mt-1 text-xs text-[#6E3B3B]/80">{error}</p>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-4 rounded-lg bg-biz-yellow px-4 py-2 text-xs font-semibold text-biz-charcoal hover:bg-biz-yellow-hover"
+          >
+            Retry
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

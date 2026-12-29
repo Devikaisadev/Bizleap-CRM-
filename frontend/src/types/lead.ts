@@ -53,7 +53,7 @@ export interface LeadActivity {
   content?: string;
   actor: string;
   createdAt: string; // ISO string
-  isDemo: boolean;
+  isDemo?: boolean;
   metadata?: {
     fromStatus?: LeadStatus;
     toStatus?: LeadStatus;
