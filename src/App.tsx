@@ -10,7 +10,6 @@ import {
 import { leadService } from './services/leadService';
 import { generateId } from './utils/leadHelpers';
 import { AppRoute, Layout } from './components/Layout';
-import { ConfirmDialog } from './components/ConfirmDialog';
 import { ToastContainer, ToastMessage } from './components/Toast';
 import { DashboardPage } from './pages/DashboardPage';
 import { LeadsPage } from './pages/LeadsPage';
@@ -24,7 +23,6 @@ export function App() {
   const [leadsStatusFilter, setLeadsStatusFilter] = useState<LeadStatus | 'All'>('All');
   const [refreshToken, setRefreshToken] = useState(0);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
 
   const pushToast = useCallback((title: string, type: ToastMessage['type'] = 'success') => {
     const id = generateId('toast');
@@ -89,7 +87,7 @@ export function App() {
     await bumpRefresh();
     setSelectedLeadId(created.id);
     setRoute('lead-detail');
-    pushToast(`Added lead "${created.name}" (demo data).`);
+    pushToast(`Added lead "${created.name}".`);
   };
 
   const handleSaveEditedLead = async (input: CreateLeadInput) => {
@@ -116,7 +114,7 @@ export function App() {
     try {
       await leadService.pauseAutomation(leadId);
       await bumpRefresh();
-      pushToast('Follow-up automation paused (demo state).');
+      pushToast('Follow-up automation paused.');
     } catch (err) {
       pushToast(err instanceof Error ? err.message : 'Unable to pause automation.', 'error');
     }
@@ -126,7 +124,7 @@ export function App() {
     try {
       await leadService.resumeAutomation(leadId);
       await bumpRefresh();
-      pushToast('Follow-up automation resumed (demo state).');
+      pushToast('Follow-up automation resumed.');
     } catch (err) {
       pushToast(err instanceof Error ? err.message : 'Unable to resume automation.', 'error');
     }
@@ -150,22 +148,13 @@ export function App() {
   ) => {
     await leadService.addLeadActivity(leadId, payload);
     await bumpRefresh();
-    pushToast('Demo activity added to timeline.');
-  };
-
-  const handleResetDemoData = () => {
-    const fresh = leadService.resetDemoData();
-    setLeads(fresh);
-    setRefreshToken((t) => t + 1);
-    setResetConfirmOpen(false);
-    setRoute('dashboard');
-    pushToast('Demo dataset restored to defaults.', 'info');
+    pushToast('Activity added to timeline.');
   };
 
   const pageMeta: Record<AppRoute, { title: string; subtitle: string }> = {
     dashboard: {
       title: 'Dashboard',
-      subtitle: 'Lead pipeline overview, follow-ups due soon, and recent demo activity.',
+      subtitle: 'Lead pipeline overview, follow-ups due soon, and recent activity.',
     },
     leads: {
       title: 'Leads',
@@ -202,7 +191,6 @@ export function App() {
       <Layout
         activeRoute={route}
         onNavigate={handleNavigate}
-        onResetDemoData={() => setResetConfirmOpen(true)}
         totalLeads={leads.length}
         pageTitle={pageMeta[route].title}
         pageSubtitle={pageMeta[route].subtitle}
@@ -276,16 +264,6 @@ export function App() {
           />
         )}
       </Layout>
-
-      <ConfirmDialog
-        open={resetConfirmOpen}
-        title="Reset demo data?"
-        description="This will discard any local edits, added leads, or timeline changes and restore the original sample dataset."
-        confirmLabel="Reset Data"
-        tone="warning"
-        onConfirm={handleResetDemoData}
-        onCancel={() => setResetConfirmOpen(false)}
-      />
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </>

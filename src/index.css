@@ -10,7 +10,7 @@
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 
-  /* Accessible focus ring matching BizTask theme */
+  /* Accessible focus ring matching BizLeap theme */
   :focus-visible {
     outline: 2px solid #292929;
     outline-offset: 2px;

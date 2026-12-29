@@ -1,11 +1,8 @@
 import { ReactNode, useState } from 'react';
 import {
-  Database,
   LayoutDashboard,
   Menu,
   Plus,
-  RotateCcw,
-  Sparkles,
   Users,
   X,
 } from 'lucide-react';
@@ -15,7 +12,6 @@ export type AppRoute = 'dashboard' | 'leads' | 'lead-detail' | 'lead-create' | '
 interface LayoutProps {
   activeRoute: AppRoute;
   onNavigate: (route: AppRoute) => void;
-  onResetDemoData: () => void;
   totalLeads: number;
   pageTitle: string;
   pageSubtitle?: string;
@@ -26,7 +22,6 @@ interface LayoutProps {
 export function Layout({
   activeRoute,
   onNavigate,
-  onResetDemoData,
   totalLeads,
   pageTitle,
   pageSubtitle,
@@ -92,14 +87,16 @@ export function Layout({
             type="button"
             onClick={() => handleNavClick('dashboard')}
             className="flex items-center gap-2.5 text-left focus-visible:outline-biz-yellow"
+            aria-label="BizLeap CRM Home"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-biz-yellow text-biz-charcoal shadow-sm">
-              <Sparkles className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <div className="text-sm font-bold tracking-tight text-white">BizTask CRM</div>
-              <div className="text-[11px] font-medium text-white/60">Lead Management</div>
-            </div>
+            <img
+              src="/bizleap-logo.png"
+              alt="BizLeap"
+              className="h-7 w-auto object-contain"
+            />
+            <span className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-biz-yellow">
+              CRM
+            </span>
           </button>
 
           <button
@@ -150,28 +147,6 @@ export function Layout({
             );
           })}
         </nav>
-
-        {/* Bottom Demo Mode Panel */}
-        <div className="border-t border-white/10 p-4">
-          <div className="rounded-xl border border-white/10 bg-white/5 p-3.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-biz-yellow">
-              <Database className="h-3.5 w-3.5" aria-hidden="true" />
-              Demo Data Mode
-            </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-white/70">
-              Using local mock data via the API-ready service layer. Connect Express + Neon + n8n
-              later with zero UI rewrite.
-            </p>
-            <button
-              type="button"
-              onClick={onResetDemoData}
-              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white/90 transition-colors hover:bg-white/15"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Reset Demo Data
-            </button>
-          </div>
-        </div>
       </aside>
 
       {/* Main Content Shell */}
@@ -201,13 +176,6 @@ export function Layout({
             </div>
 
             <div className="flex shrink-0 items-center gap-2.5">
-              <span
-                className="hidden items-center gap-1.5 rounded-full border border-[#EDD98A] bg-biz-yellow-soft px-2.5 py-1 text-xs font-medium text-[#6B540A] md:inline-flex"
-                title="All data shown in this portal is mock demo data."
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#D9A71B]" aria-hidden="true" />
-                Mock Data · Frontend Preview
-              </span>
               {headerActions}
             </div>
           </div>

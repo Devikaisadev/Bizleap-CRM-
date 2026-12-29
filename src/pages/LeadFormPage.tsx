@@ -113,7 +113,7 @@ export function LeadFormPage({ mode, initialLead, onCancel, onSubmit }: LeadForm
           </h2>
           <p className="mt-1 text-xs text-biz-charcoal-muted">
             {mode === 'create'
-              ? 'Save a new lead into the local mock CRM store. No messages will be sent automatically in demo mode.'
+              ? 'Add a new lead with contact details and channel consent preferences.'
               : 'Update contact details, ownership, status, and channel consent preferences.'}
           </p>
         </div>
