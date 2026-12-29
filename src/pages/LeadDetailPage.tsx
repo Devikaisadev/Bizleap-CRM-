@@ -379,7 +379,7 @@ export function LeadDetailPage({
                 <div>
                   <div className="text-xs font-semibold text-biz-charcoal">Follow-up Automation</div>
                   <div className="mt-0.5 text-xs text-biz-charcoal-muted">
-                    Managed by n8n workflow (demo state)
+                    Managed by n8n workflow
                   </div>
                 </div>
                 <AutomationBadge active={lead.followUpActive} optedOut={lead.optedOut} />
@@ -424,20 +424,17 @@ export function LeadDetailPage({
 
         {/* Right Column: Activity Composer + Timeline */}
         <div className="space-y-6 lg:col-span-7">
-          {/* Demo Activity Logger */}
+          {/* Activity Logger */}
           <section className="rounded-xl border border-biz-border bg-white p-6 shadow-card">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-semibold text-biz-charcoal">
-                  Log Activity (Demo Only)
+                  Log Activity
                 </h3>
                 <p className="mt-0.5 text-xs text-biz-charcoal-muted">
-                  Records stay in local mock data — no real email or WhatsApp message is sent.
+                  Record an internal note, outbound message, or inbound reply.
                 </p>
               </div>
-              <span className="rounded-full border border-[#EDD98A] bg-biz-yellow-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#6B540A]">
-                Simulated
-              </span>
             </div>
 
             <form onSubmit={handleActivitySubmit} className="mt-4 space-y-3">
@@ -461,8 +458,8 @@ export function LeadDetailPage({
                     className="w-full rounded-lg border border-biz-border bg-white px-3 py-2 text-sm text-biz-charcoal focus:border-biz-charcoal focus:outline-none"
                   >
                     <option value="note">Internal Note</option>
-                    <option value="outbound_message">Log Demo Outbound Message</option>
-                    <option value="inbound_reply">Log Demo Inbound Reply</option>
+                    <option value="outbound_message">Log Outbound Message</option>
+                    <option value="inbound_reply">Log Inbound Reply</option>
                   </select>
                 </div>
 
@@ -499,7 +496,7 @@ export function LeadDetailPage({
                   type="text"
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
-                  placeholder="e.g., Called to confirm requirements, or sample intro email"
+                  placeholder="e.g., Called to confirm requirements, or intro email sent"
                   className="w-full rounded-lg border border-biz-border bg-biz-bg/40 px-3 py-2 text-sm text-biz-charcoal placeholder:text-biz-charcoal-muted focus:border-biz-charcoal focus:bg-white focus:outline-none"
                 />
               </div>
@@ -526,8 +523,8 @@ export function LeadDetailPage({
               <div className="flex items-center justify-between gap-2 pt-1">
                 <span className="text-[11px] text-biz-charcoal-muted">
                   {activityType === 'outbound_message'
-                    ? 'Tip: Logging a demo outbound unlocks the Contacted status.'
-                    : 'Stored locally until Express API is connected.'}
+                    ? 'Tip: Logging an outbound message unlocks the Contacted status.'
+                    : 'Saved to the lead activity timeline.'}
                 </span>
                 <button
                   type="submit"
@@ -550,9 +547,6 @@ export function LeadDetailPage({
                   Sent messages, replies, notes, consent updates, and status changes.
                 </p>
               </div>
-              <span className="rounded-full border border-[#EDD98A] bg-biz-yellow-soft px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#6B540A]">
-                Demo Data
-              </span>
             </div>
 
             {sortedActivities.length === 0 ? (
@@ -595,7 +589,6 @@ export function LeadDetailPage({
                         <span>By {act.actor}</span>
                         <span>
                           {formatDateTime(act.createdAt)}
-                          {act.isDemo ? ' · Demo record' : ''}
                         </span>
                       </div>
                     </div>

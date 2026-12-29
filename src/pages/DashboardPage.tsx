@@ -378,12 +378,9 @@ export function DashboardPage({
             <div>
               <h2 className="text-base font-semibold text-biz-charcoal">Recent Activity</h2>
               <p className="mt-0.5 text-xs text-biz-charcoal-muted">
-                Latest events across all leads (sample demo records).
+                Latest events across all leads.
               </p>
             </div>
-            <span className="rounded-full border border-[#EDD98A] bg-biz-yellow-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#6B540A]">
-              Demo Data
-            </span>
           </div>
 
           {recentActivities.length === 0 ? (
