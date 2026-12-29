@@ -167,15 +167,24 @@ export function App() {
   };
 
   const handleAssignOwner = async (leadId: string, owner: string) => {
-    await leadService.updateLead(leadId, { assignedTo: owner });
-    await bumpRefresh();
-    pushToast(`Owner updated to ${owner}.`);
+    try {
+      await leadService.updateLead(leadId, { assignedTo: owner });
+      await bumpRefresh();
+      pushToast(`Owner updated to ${owner}.`);
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Unable to update owner.', 'error');
+    }
   };
 
   const handleUpdateStatus = async (leadId: string, status: LeadStatus) => {
-    await leadService.updateLead(leadId, { status });
-    await bumpRefresh();
-    pushToast(`Status updated to ${status}.`);
+    try {
+      await leadService.updateLead(leadId, { status });
+      await bumpRefresh();
+      pushToast(`Status updated to ${status}.`);
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Unable to update status.', 'error');
+      throw err;
+    }
   };
 
   const handlePauseAutomation = async (leadId: string) => {
@@ -199,15 +208,19 @@ export function App() {
   };
 
   const handleMarkOptedOut = async (leadId: string) => {
-    await leadService.updateLead(leadId, {
-      status: 'Opted Out',
-      optedOut: true,
-      followUpActive: false,
-      emailConsent: false,
-      whatsappConsent: false,
-    });
-    await bumpRefresh();
-    pushToast('Lead marked Opted Out. Automation stopped.', 'info');
+    try {
+      await leadService.updateLead(leadId, {
+        status: 'Opted Out',
+        optedOut: true,
+        followUpActive: false,
+        emailConsent: false,
+        whatsappConsent: false,
+      });
+      await bumpRefresh();
+      pushToast('Lead marked Opted Out. Automation stopped.', 'info');
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Unable to mark lead opted out.', 'error');
+    }
   };
 
   const handleAddActivity = async (
