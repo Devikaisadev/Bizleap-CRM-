@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #f8f7f5;
+    color: #292929;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  /* Accessible focus ring matching BizTask theme */
+  :focus-visible {
+    outline: 2px solid #292929;
+    outline-offset: 2px;
+  }
+}
+
+/* Subtle custom scrollbars for wide tables */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f8f7f5;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d3cfca;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #b5b0a9;
+}
