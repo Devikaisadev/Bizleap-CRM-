@@ -1,23 +1,24 @@
 /**
- * Lightweight API configuration & HTTP helper for future Express backend integration.
+ * Centralized HTTP client for the BizLeap CRM Express backend.
  *
  * SECURITY NOTE:
- * - Never place Neon/PostgreSQL connection strings, n8n webhook secrets,
- *   or AI provider keys in frontend environment variables or source code.
- * - All sensitive integrations belong exclusively on your Express backend.
+ * - Never place database connection strings, Supabase service-role keys,
+ *   or n8n webhook secrets in frontend environment variables or source code.
  */
 
 export const API_CONFIG = {
   baseUrl: (import.meta.env.VITE_API_BASE_URL as string | undefined) || 'http://localhost:4000',
-  useMockApi: import.meta.env.VITE_USE_MOCK_API !== 'false',
 };
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -27,7 +28,7 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const url = `${API_CONFIG.baseUrl.replace(/\/$/, '')}${path}`;
   const controller = new AbortController();
-  const timeoutMs = init?.timeoutMs ?? 15000;
+  const timeoutMs = init?.timeoutMs ?? 20000;
   const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
 
   let response: Response;
@@ -42,24 +43,32 @@ export async function apiRequest<T>(
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new ApiError('Request timed out. Please try again.', 408);
+      throw new ApiError('Request timed out. Please try again.', 408, 'TIMEOUT');
     }
-    throw new ApiError('Unable to reach the server. Check your network connection.', 0);
+    throw new ApiError(
+      'Unable to reach the API server. Please ensure the backend is running.',
+      0,
+      'NETWORK_ERROR'
+    );
   } finally {
     window.clearTimeout(timeoutId);
   }
 
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
+    let code: string | undefined;
     try {
       const body = await response.json();
       if (body && typeof body.message === 'string') {
         message = body.message;
       }
+      if (body && typeof body.code === 'string') {
+        code = body.code;
+      }
     } catch {
       // Ignore JSON parsing error on empty/non-JSON responses
     }
-    throw new ApiError(message, response.status);
+    throw new ApiError(message, response.status, code);
   }
 
   if (response.status === 204) {

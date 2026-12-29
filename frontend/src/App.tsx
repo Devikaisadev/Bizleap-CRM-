@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, RefreshCw } from 'lucide-react';
 import {
   ActivityChannel,
   ActivityType,
   CreateLeadInput,
+  DashboardMetrics,
   Lead,
   LeadStatus,
 } from './types/lead';
@@ -63,9 +64,12 @@ export function App() {
   const initialRoute = parseHashRoute();
   const [route, setRoute] = useState<AppRoute>(initialRoute.route);
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [loadingLeads, setLoadingLeads] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(initialRoute.leadId);
+  const [directLead, setDirectLead] = useState<Lead | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
   const [leadsStatusFilter, setLeadsStatusFilter] = useState<LeadStatus | 'All'>('All');
   const [refreshToken, setRefreshToken] = useState(0);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -82,15 +86,19 @@ export function App() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const loadAllLeads = useCallback(async () => {
+  const loadDashboardData = useCallback(async () => {
     setLoadingLeads(true);
     setLoadError(null);
     try {
-      const all = await leadService.getAllLeads();
-      setLeads(all);
+      const [allLeads, dashMetrics] = await Promise.all([
+        leadService.getAllLeads(),
+        leadService.getDashboardMetrics(),
+      ]);
+      setLeads(allLeads);
+      setMetrics(dashMetrics);
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : 'Failed to load leads from service layer.';
+        err instanceof Error ? err.message : 'Failed to load data from backend API.';
       setLoadError(message);
       pushToast(message, 'error');
     } finally {
@@ -99,8 +107,8 @@ export function App() {
   }, [pushToast]);
 
   useEffect(() => {
-    loadAllLeads();
-  }, [loadAllLeads]);
+    loadDashboardData();
+  }, [loadDashboardData]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -111,6 +119,42 @@ export function App() {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
+
+  const selectedLead =
+    (selectedLeadId ? leads.find((l) => l.id === selectedLeadId) : undefined) ||
+    (directLead && directLead.id === selectedLeadId ? directLead : undefined);
+
+  useEffect(() => {
+    if (
+      !selectedLeadId ||
+      (route !== 'lead-detail' && route !== 'lead-edit') ||
+      leads.some((l) => l.id === selectedLeadId)
+    ) {
+      return;
+    }
+
+    let active = true;
+    setLoadingDetail(true);
+    leadService
+      .getLeadById(selectedLeadId)
+      .then((lead) => {
+        if (active) setDirectLead(lead);
+      })
+      .catch(() => {
+        if (active) setDirectLead(null);
+      })
+      .finally(() => {
+        if (active) setLoadingDetail(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedLeadId, route, leads]);
+
+  const bumpRefresh = useCallback(async () => {
+    await loadDashboardData();
+    setRefreshToken((t) => t + 1);
+  }, [loadDashboardData]);
 
   const navigateTo = useCallback((nextRoute: AppRoute, leadId?: string | null) => {
     const nextHash = buildHash(nextRoute, leadId);
@@ -123,13 +167,6 @@ export function App() {
     setRoute(nextRoute);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
-
-  const bumpRefresh = useCallback(async () => {
-    await loadAllLeads();
-    setRefreshToken((t) => t + 1);
-  }, [loadAllLeads]);
-
-  const selectedLead = selectedLeadId ? leads.find((l) => l.id === selectedLeadId) : undefined;
 
   const handleNavigate = (nextRoute: AppRoute) => {
     if (nextRoute === 'leads') {
@@ -153,6 +190,7 @@ export function App() {
 
   const handleCreateLead = async (input: CreateLeadInput) => {
     const created = await leadService.createLead(input);
+    setDirectLead(created);
     await bumpRefresh();
     navigateTo('lead-detail', created.id);
     pushToast(`Added lead "${created.name}".`);
@@ -161,6 +199,7 @@ export function App() {
   const handleSaveEditedLead = async (input: CreateLeadInput) => {
     if (!selectedLeadId) return;
     const updated = await leadService.updateLead(selectedLeadId, input);
+    setDirectLead(updated);
     await bumpRefresh();
     navigateTo('lead-detail', selectedLeadId);
     pushToast(`Updated "${updated.name}".`);
@@ -168,7 +207,8 @@ export function App() {
 
   const handleAssignOwner = async (leadId: string, owner: string) => {
     try {
-      await leadService.updateLead(leadId, { assignedTo: owner });
+      const updated = await leadService.updateLead(leadId, { assignedTo: owner });
+      if (directLead?.id === leadId) setDirectLead(updated);
       await bumpRefresh();
       pushToast(`Owner updated to ${owner}.`);
     } catch (err) {
@@ -178,7 +218,8 @@ export function App() {
 
   const handleUpdateStatus = async (leadId: string, status: LeadStatus) => {
     try {
-      await leadService.updateLead(leadId, { status });
+      const updated = await leadService.updateLead(leadId, { status });
+      if (directLead?.id === leadId) setDirectLead(updated);
       await bumpRefresh();
       pushToast(`Status updated to ${status}.`);
     } catch (err) {
@@ -189,7 +230,8 @@ export function App() {
 
   const handlePauseAutomation = async (leadId: string) => {
     try {
-      await leadService.pauseAutomation(leadId);
+      const updated = await leadService.pauseAutomation(leadId);
+      if (directLead?.id === leadId) setDirectLead(updated);
       await bumpRefresh();
       pushToast('Follow-up automation paused.');
     } catch (err) {
@@ -199,7 +241,8 @@ export function App() {
 
   const handleResumeAutomation = async (leadId: string) => {
     try {
-      await leadService.resumeAutomation(leadId);
+      const updated = await leadService.resumeAutomation(leadId);
+      if (directLead?.id === leadId) setDirectLead(updated);
       await bumpRefresh();
       pushToast('Follow-up automation resumed.');
     } catch (err) {
@@ -209,13 +252,14 @@ export function App() {
 
   const handleMarkOptedOut = async (leadId: string) => {
     try {
-      await leadService.updateLead(leadId, {
+      const updated = await leadService.updateLead(leadId, {
         status: 'Opted Out',
         optedOut: true,
         followUpActive: false,
         emailConsent: false,
         whatsappConsent: false,
       });
+      if (directLead?.id === leadId) setDirectLead(updated);
       await bumpRefresh();
       pushToast('Lead marked Opted Out. Automation stopped.', 'info');
     } catch (err) {
@@ -227,7 +271,8 @@ export function App() {
     leadId: string,
     payload: { type: ActivityType; channel: ActivityChannel; summary: string; content?: string }
   ) => {
-    await leadService.addLeadActivity(leadId, payload);
+    const updated = await leadService.addLeadActivity(leadId, payload);
+    if (directLead?.id === leadId) setDirectLead(updated);
     await bumpRefresh();
     pushToast('Activity added to timeline.');
   };
@@ -257,14 +302,29 @@ export function App() {
 
   const headerActions =
     route === 'dashboard' || route === 'leads' ? (
-      <button
-        type="button"
-        onClick={() => handleNavigate('lead-create')}
-        className="inline-flex items-center gap-1.5 rounded-lg bg-biz-yellow px-3.5 py-2 text-sm font-semibold text-biz-charcoal shadow-sm transition-colors hover:bg-biz-yellow-hover"
-      >
-        <Plus className="h-4 w-4" aria-hidden="true" />
-        <span>New Lead</span>
-      </button>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => bumpRefresh()}
+          disabled={loadingLeads}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-biz-border bg-white px-3 py-2 text-sm font-medium text-biz-charcoal transition-colors hover:bg-biz-bg disabled:opacity-60"
+          title="Refresh leads from backend"
+        >
+          <RefreshCw
+            className={`h-4 w-4 ${loadingLeads ? 'animate-spin' : ''}`}
+            aria-hidden="true"
+          />
+          <span className="hidden sm:inline">Refresh</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleNavigate('lead-create')}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-biz-yellow px-3.5 py-2 text-sm font-semibold text-biz-charcoal shadow-sm transition-colors hover:bg-biz-yellow-hover"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>New Lead</span>
+        </button>
+      </div>
     ) : undefined;
 
   return (
@@ -272,7 +332,7 @@ export function App() {
       <Layout
         activeRoute={route}
         onNavigate={handleNavigate}
-        totalLeads={leads.length}
+        totalLeads={metrics?.totalLeads ?? leads.length}
         pageTitle={pageMeta[route].title}
         pageSubtitle={pageMeta[route].subtitle}
         headerActions={headerActions}
@@ -280,9 +340,10 @@ export function App() {
         {route === 'dashboard' && (
           <DashboardPage
             leads={leads}
+            metrics={metrics}
             loading={loadingLeads}
             error={loadError}
-            onRetry={loadAllLeads}
+            onRetry={loadDashboardData}
             onViewLead={handleViewLead}
             onFilterByStatus={handleFilterByStatus}
             onNavigateToLeads={() => handleNavigate('leads')}
@@ -320,14 +381,18 @@ export function App() {
 
         {route === 'lead-detail' && !selectedLead && (
           <div className="rounded-xl border border-biz-border bg-white p-10 text-center shadow-card">
-            <p className="text-sm font-semibold text-biz-charcoal">Lead not found</p>
-            <button
-              type="button"
-              onClick={() => handleNavigate('leads')}
-              className="mt-4 rounded-lg bg-biz-yellow px-4 py-2 text-sm font-semibold text-biz-charcoal"
-            >
-              Return to Leads
-            </button>
+            <p className="text-sm font-semibold text-biz-charcoal">
+              {loadingDetail ? 'Loading lead details...' : 'Lead not found'}
+            </p>
+            {!loadingDetail && (
+              <button
+                type="button"
+                onClick={() => handleNavigate('leads')}
+                className="mt-4 rounded-lg bg-biz-yellow px-4 py-2 text-sm font-semibold text-biz-charcoal"
+              >
+                Return to Leads
+              </button>
+            )}
           </div>
         )}
 

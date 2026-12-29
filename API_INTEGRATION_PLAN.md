@@ -1,15 +1,20 @@
-# API Integration Plan — Phase 2
+# API Integration — Connected (Phase 3)
 
-This document specifies the backend API contract expected by `src/services/apiClient.ts` and `src/services/leadService.ts` when `VITE_USE_MOCK_API=false`.
+This document describes the live Express + Prisma + Supabase PostgreSQL API contract consumed by `frontend/src/services/apiClient.ts`, `frontend/src/services/authService.ts`, and `frontend/src/services/leadService.ts`.
 
 ## Configuration
-Set in `.env` (never commit `.env`):
+Set in `frontend/.env` (never commit `.env`):
 ```env
-VITE_USE_MOCK_API=false
 VITE_API_BASE_URL=http://localhost:4000
 ```
 
-All requests send `Content-Type: application/json`. Error responses should return JSON with `{ "message": string }` and an appropriate HTTP status code (`400`, `404`, `409`, `422`, `500`).
+All authenticated requests send `Content-Type: application/json` and `Authorization: Bearer <token>`. Error responses return JSON with `{ "message": string, "code"?: string }` and an appropriate HTTP status code (`400`, `401`, `403`, `404`, `409`, `422`, `500`).
+
+## Authentication Endpoints
+- `POST /api/auth/login` — `{ email, password }` -> `{ token, user }`
+- `POST /api/auth/register` — Admin-only (`ADMIN` role): `{ name, email, password, role }` -> `{ user }`
+- `POST /api/auth/logout` — Revokes the current JWT `jti` in `revoked_tokens`
+- `GET /api/auth/me` — Returns `{ user }` for the active session
 
 ---
 
@@ -101,6 +106,6 @@ All requests send `Content-Type: application/json`. Error responses should retur
   - Trigger/sync state with n8n webhook on the backend only (never expose n8n secrets to the frontend).
 - **Response (`200 OK`):** Updated `Lead` object.
 
-### 7. Recommended Phase 2 Addition: Dashboard Metrics
+### 7. Dashboard Metrics (Implemented)
 - **Method & Path:** `GET /api/dashboard/metrics`
-- **Purpose:** Replace the temporary `getAllLeads()` (`pageSize=1000`) call with server-side SQL aggregations from Neon PostgreSQL (`DashboardMetrics` in `src/types/lead.ts`).
+- **Response (`200 OK`):** `DashboardMetrics` (`totalLeads`, `countsByStatus`, `activeAutomationCount`, `pausedCount`, `optedOutCount`, `followUpsDueSoonCount`) computed from Supabase PostgreSQL.
