@@ -11,7 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { STATUS_STYLE_MAP } from '../constants/leadStyles';
-import { LEAD_STATUSES, Lead, LeadStatus } from '../types/lead';
+import { DashboardMetrics, LEAD_STATUSES, Lead, LeadStatus } from '../types/lead';
 import {
   formatDateTime,
   formatRelativeTime,
@@ -23,6 +23,7 @@ import { StatusBadge } from '../components/StatusBadge';
 
 interface DashboardPageProps {
   leads: Lead[];
+  metrics: DashboardMetrics | null;
   loading?: boolean;
   error?: string | null;
   onRetry?: () => void;
@@ -34,6 +35,7 @@ interface DashboardPageProps {
 
 export function DashboardPage({
   leads,
+  metrics,
   loading = false,
   error = null,
   onRetry,
@@ -44,14 +46,16 @@ export function DashboardPage({
 }: DashboardPageProps) {
   const countsByStatus = LEAD_STATUSES.reduce(
     (acc, status) => {
-      acc[status] = leads.filter((l) => l.status === status).length;
+      acc[status] = metrics?.countsByStatus?.[status] ?? 0;
       return acc;
     },
     {} as Record<LeadStatus, number>
   );
 
-  const totalLeads = leads.length;
-  const activeAutomationCount = leads.filter((l) => l.followUpActive && !l.optedOut).length;
+  const totalLeads = metrics?.totalLeads ?? 0;
+  const activeAutomationCount = metrics?.activeAutomationCount ?? 0;
+  const pausedCount = metrics?.pausedCount ?? 0;
+  const optedOutCount = metrics?.optedOutCount ?? 0;
   const convertedCount = countsByStatus.Converted;
   const conversionRate = totalLeads > 0 ? Math.round((convertedCount / totalLeads) * 100) : 0;
 
@@ -101,7 +105,7 @@ export function DashboardPage({
     }
   };
 
-  if (loading && leads.length === 0) {
+  if (loading && !metrics) {
     return (
       <div className="space-y-6" aria-busy="true" aria-label="Loading dashboard">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -117,7 +121,7 @@ export function DashboardPage({
     );
   }
 
-  if (error && leads.length === 0) {
+  if (error && !metrics) {
     return (
       <div
         role="alert"
@@ -175,7 +179,7 @@ export function DashboardPage({
               {activeAutomationCount}
             </span>
             <span className="text-xs font-medium text-biz-blue-ink/80">
-              {countsByStatus.Paused} paused · {countsByStatus['Opted Out']} opted out
+              {pausedCount} paused · {optedOutCount} opted out
             </span>
           </div>
         </div>
@@ -191,7 +195,7 @@ export function DashboardPage({
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-3xl font-bold tracking-tight text-biz-beige-ink">
-              {followUpsDueSoon.length}
+              {metrics?.followUpsDueSoonCount ?? followUpsDueSoon.length}
             </span>
             <span className="text-xs font-medium text-biz-beige-ink/85">
               {overdueCount > 0 ? `${overdueCount} overdue` : 'Next 72 hours'}

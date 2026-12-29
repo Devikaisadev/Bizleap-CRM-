@@ -24,10 +24,7 @@ export const LEAD_SOURCES = [
 export type LeadSource = (typeof LEAD_SOURCES)[number];
 
 export const LEAD_OWNERS = [
-  'Maya Patel',
-  'Daniel Brooks',
-  'Sofia Alvarez',
-  'Liam O’Connor',
+  'BizLeap Admin',
   'Unassigned',
 ] as const;
 
@@ -148,11 +145,32 @@ export interface DashboardMetrics {
   pausedCount: number;
   optedOutCount: number;
   followUpsDueSoonCount: number;
-  conversionRate: number;
-  responseRate: number;
-  onboardingRate: number;
-  interestedCount: number;
-  contactedOrBeyondCount: number;
-  respondedOrBeyondCount: number;
-  convertedCount: number;
+}
+
+export type UserRole = 'ADMIN' | 'MANAGER' | 'AGENT';
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
+export interface RegisterInput {
+  name: string;
+  email: string;
+  password: string;
+  role?: UserRole;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: AuthUser;
 }

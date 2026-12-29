@@ -1,3 +1,6 @@
+process.env.REQUIRE_AUTH = 'true';
+process.env.N8N_WEBHOOK_SECRET = process.env.N8N_WEBHOOK_SECRET || 'test-n8n-integration-secret-12345';
+
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { createApp } from '../src/app.js';
@@ -8,6 +11,7 @@ let baseUrl;
 let adminToken;
 let agentToken;
 let createdLeadId;
+let createdN8nLeadId;
 let createdAgentEmail;
 
 async function api(path, options = {}) {
@@ -41,6 +45,9 @@ before(async () => {
 after(async () => {
   if (createdLeadId) {
     await prisma.lead.deleteMany({ where: { id: createdLeadId } });
+  }
+  if (createdN8nLeadId) {
+    await prisma.lead.deleteMany({ where: { id: createdN8nLeadId } });
   }
   if (createdAgentEmail) {
     await prisma.user.deleteMany({ where: { email: createdAgentEmail } });
@@ -287,5 +294,70 @@ describe('BizLeap CRM Backend API Integration Tests', () => {
       headers: { Authorization: `Bearer ${agentToken}` },
     });
     assert.equal(afterLogout.status, 401);
+  });
+
+  it('rejects n8n ingestion without valid x-n8n-secret or with invalid payload', async () => {
+    const missingSecret = await api('/api/integrations/n8n/leads', {
+      method: 'POST',
+      body: JSON.stringify({
+        contactName: 'No Secret Lead',
+        email: 'nosecret@example.com',
+      }),
+    });
+    assert.equal(missingSecret.status, 401);
+
+    const invalidPayload = await api('/api/integrations/n8n/leads', {
+      method: 'POST',
+      headers: { 'x-n8n-secret': process.env.N8N_WEBHOOK_SECRET },
+      body: JSON.stringify({
+        email: 'not-an-email',
+      }),
+    });
+    assert.equal(invalidPayload.status, 400);
+  });
+
+  it('ingests a new n8n lead, normalizes email, deduplicates repeats, and enforces Interested status', async () => {
+    const uniqueEmail = `N8N.Lead.${Date.now()}@Example.COM`;
+    const ingestRes = await api('/api/integrations/n8n/leads', {
+      method: 'POST',
+      headers: { 'x-n8n-secret': process.env.N8N_WEBHOOK_SECRET },
+      body: JSON.stringify({
+        companyName: 'Acme Corp',
+        contactName: 'Alex Rivera',
+        email: uniqueEmail,
+        phone: '+1 555 010 2020',
+        service: 'Web Development',
+        source: 'Gmail',
+        channel: 'Email',
+        message: 'Looking for a quote on redesigning our site.',
+        emailConsent: true,
+        whatsappConsent: false,
+        outboundSent: false,
+      }),
+    });
+    assert.equal(ingestRes.status, 201);
+    assert.equal(ingestRes.body.deduplicated, false);
+    assert.equal(ingestRes.body.status, 'Interested');
+    assert.equal(ingestRes.body.lead.email, uniqueEmail.toLowerCase());
+    assert.equal(ingestRes.body.lead.emailConsent, true);
+    assert.equal(ingestRes.body.lead.whatsappConsent, false);
+    createdN8nLeadId = ingestRes.body.leadId;
+
+    const dupRes = await api('/api/integrations/n8n/leads', {
+      method: 'POST',
+      headers: { 'x-n8n-secret': process.env.N8N_WEBHOOK_SECRET },
+      body: JSON.stringify({
+        companyName: 'Acme Corp',
+        contactName: 'Alex Rivera',
+        email: uniqueEmail.toLowerCase(),
+        service: 'Web Development',
+        source: 'Gmail',
+        channel: 'Email',
+        message: 'Follow-up email from same lead.',
+      }),
+    });
+    assert.equal(dupRes.status, 200);
+    assert.equal(dupRes.body.deduplicated, true);
+    assert.equal(dupRes.body.leadId, createdN8nLeadId);
   });
 });

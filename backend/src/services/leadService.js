@@ -30,6 +30,11 @@ const STATUS_SORT_ORDER = {
   OPTED_OUT: 8,
 };
 
+const TX_OPTIONS = {
+  maxWait: 15000,
+  timeout: 30000,
+};
+
 function getLastActivityMs(lead) {
   let maxMs = lead.createdAt.getTime();
   if (lead.lastInboundAt) maxMs = Math.max(maxMs, lead.lastInboundAt.getTime());
@@ -61,11 +66,6 @@ async function resolveOwnerUser(client, assignedToName) {
     select: { id: true, name: true },
   });
 }
-
-const TX_OPTIONS = {
-  maxWait: 10000,
-  timeout: 15000,
-};
 
 export const leadService = {
   async listLeads(query) {
@@ -204,82 +204,78 @@ export const leadService = {
         ? new Date(input.nextFollowUpAt)
         : new Date(Date.now() + 24 * 3600000);
 
-    const actorName = currentUser?.name || 'System';
+    const actorName = currentUser?.name || 'CRM User';
     const actorUserId = currentUser?.id || null;
     const assignedToName = input.assignedTo || 'Unassigned';
     const ownerUser = await resolveOwnerUser(prisma, assignedToName);
 
-    const created = await prisma.$transaction(async (tx) => {
-      const lead = await tx.lead.create({
-        data: {
-          name: input.name,
-          email: input.email,
-          phone: input.phone,
-          source: input.source,
-          message: input.message || '',
-          status: prismaStatus,
-          assignedToId: ownerUser?.id || null,
-          assignedToName,
-          consent: {
-            create: {
-              emailConsent,
-              whatsappConsent,
-              optedOut: isOptedOut,
-              optedOutAt: isOptedOut ? new Date() : null,
-            },
+    const created = await prisma.lead.create({
+      data: {
+        name: input.name,
+        email: input.email,
+        phone: input.phone,
+        source: input.source,
+        message: input.message || '',
+        status: prismaStatus,
+        assignedToId: ownerUser?.id || null,
+        assignedToName,
+        consent: {
+          create: {
+            emailConsent,
+            whatsappConsent,
+            optedOut: isOptedOut,
+            optedOutAt: isOptedOut ? new Date() : null,
           },
-          automation: {
-            create: {
-              followUpActive,
-              nextFollowUpAt,
-              pausedAt: prismaStatus === 'PAUSED' ? new Date() : null,
-            },
-          },
-          activities: {
-            create: {
-              type: 'NOTE',
-              channel: 'INTERNAL',
-              summary: 'Lead added in CRM',
-              content: `Captured from ${input.source}. Email consent: ${
-                emailConsent ? 'Yes' : 'No'
-              }, WhatsApp consent: ${whatsappConsent ? 'Yes' : 'No'}.`,
-              actor: actorName,
-              actorUserId,
-            },
-          },
-          statusHistory: {
-            create: {
-              fromStatus: null,
-              toStatus: prismaStatus,
-              changedById: actorUserId,
-              changedByName: actorName,
-              reason: 'Initial lead creation',
-            },
-          },
-          ...(assignedToName !== 'Unassigned'
-            ? {
-                ownershipHistory: {
-                  create: {
-                    fromOwner: null,
-                    toOwner: assignedToName,
-                    assignedById: actorUserId,
-                    assignedByName: actorName,
-                  },
-                },
-              }
-            : {}),
         },
-        include: LEAD_INCLUDE,
-      });
-
-      return lead;
-    }, TX_OPTIONS);
+        automation: {
+          create: {
+            followUpActive,
+            nextFollowUpAt,
+            pausedAt: prismaStatus === 'PAUSED' ? new Date() : null,
+          },
+        },
+        activities: {
+          create: {
+            type: 'NOTE',
+            channel: 'INTERNAL',
+            summary: 'Lead added in CRM',
+            content: `Captured from ${input.source}. Email consent: ${
+              emailConsent ? 'Yes' : 'No'
+            }, WhatsApp consent: ${whatsappConsent ? 'Yes' : 'No'}.`,
+            actor: actorName,
+            actorUserId,
+          },
+        },
+        statusHistory: {
+          create: {
+            fromStatus: null,
+            toStatus: prismaStatus,
+            changedById: actorUserId,
+            changedByName: actorName,
+            reason: 'Initial lead creation',
+          },
+        },
+        ...(assignedToName !== 'Unassigned'
+          ? {
+              ownershipHistory: {
+                create: {
+                  fromOwner: null,
+                  toOwner: assignedToName,
+                  assignedById: actorUserId,
+                  assignedByName: actorName,
+                },
+              },
+            }
+          : {}),
+      },
+      include: LEAD_INCLUDE,
+    });
 
     return serializeLead(created);
   },
 
   async updateLead(id, input, currentUser) {
-    const actorName = currentUser?.name || 'System';
+    const actorName = currentUser?.name || 'CRM User';
     const actorUserId = currentUser?.id || null;
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -497,7 +493,7 @@ export const leadService = {
   },
 
   async addLeadActivity(id, input, currentUser) {
-    const actorName = input.actor || currentUser?.name || 'You';
+    const actorName = input.actor || currentUser?.name || 'CRM User';
     const actorUserId = currentUser?.id || null;
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -593,7 +589,7 @@ export const leadService = {
   },
 
   async pauseAutomation(id, currentUser) {
-    const actorName = currentUser?.name || 'You';
+    const actorName = currentUser?.name || 'CRM User';
     const actorUserId = currentUser?.id || null;
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -650,7 +646,7 @@ export const leadService = {
   },
 
   async resumeAutomation(id, currentUser) {
-    const actorName = currentUser?.name || 'You';
+    const actorName = currentUser?.name || 'CRM User';
     const actorUserId = currentUser?.id || null;
 
     const updated = await prisma.$transaction(async (tx) => {

@@ -64,6 +64,15 @@ export async function authenticate(req, _res, next) {
   }
 }
 
+export async function optionalAuthenticate(req, res, next) {
+  if (process.env.REQUIRE_AUTH === 'true' || req.headers.authorization) {
+    return authenticate(req, res, next);
+  }
+  req.user = null;
+  req.auth = null;
+  return next();
+}
+
 export function authorizeRoles(...allowedRoles) {
   return (req, _res, next) => {
     if (!req.user) {

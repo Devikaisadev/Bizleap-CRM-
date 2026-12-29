@@ -77,3 +77,4 @@ export const createActivitySchema = z.object({
   content: z.string().trim().max(4000).optional(),
   actor: z.string().trim().max(100).optional(),
 });
+

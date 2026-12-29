@@ -190,3 +190,4 @@ model LeadOwnershipHistory {
   @@index([leadId, createdAt])
   @@map("lead_ownership_history")
 }
+

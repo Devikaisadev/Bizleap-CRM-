@@ -210,4 +210,3 @@ ALTER TABLE "lead_ownership_history" ADD CONSTRAINT "lead_ownership_history_lead
 
 -- AddForeignKey
 ALTER TABLE "lead_ownership_history" ADD CONSTRAINT "lead_ownership_history_assigned_by_id_fkey" FOREIGN KEY ("assigned_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-

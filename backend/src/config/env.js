@@ -9,6 +9,10 @@ const envSchema = z.object({
   DIRECT_URL: z.string().min(1).optional(),
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
   JWT_EXPIRES_IN: z.string().default('7d'),
+  N8N_WEBHOOK_SECRET: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().min(16, 'N8N_WEBHOOK_SECRET must be at least 16 characters').optional()
+  ),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -26,3 +30,4 @@ export const env = {
     .map((o) => o.trim())
     .filter(Boolean),
 };
+

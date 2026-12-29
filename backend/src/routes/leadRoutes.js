@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { leadController } from '../controllers/leadController.js';
-import { authenticate } from '../middleware/authMiddleware.js';
+import { optionalAuthenticate } from '../middleware/authMiddleware.js';
 import { validateBody, validateQuery } from '../middleware/validateMiddleware.js';
 import {
   createActivitySchema,
@@ -11,7 +11,7 @@ import {
 
 const router = Router();
 
-router.use(authenticate);
+router.use(optionalAuthenticate);
 
 router.get('/', validateQuery(leadListQuerySchema), leadController.list);
 router.get('/:id', leadController.getById);

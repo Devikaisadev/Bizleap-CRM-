@@ -6,6 +6,7 @@ import { prisma } from './config/prisma.js';
 import { errorHandler, notFoundHandler } from './middleware/errorMiddleware.js';
 import authRoutes from './routes/authRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
+import integrationRoutes from './routes/integrationRoutes.js';
 import leadRoutes from './routes/leadRoutes.js';
 
 export function createApp() {
@@ -36,9 +37,11 @@ export function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api/leads', leadRoutes);
   app.use('/api/dashboard', dashboardRoutes);
+  app.use('/api/integrations', integrationRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
 
   return app;
 }
+

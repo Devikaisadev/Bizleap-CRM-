@@ -18,7 +18,7 @@ function sanitizeUser(user) {
 
 function issueAccessToken(user) {
   const jti = crypto.randomUUID();
-  const token = jwt.sign(
+  return jwt.sign(
     {
       sub: user.id,
       email: user.email,
@@ -28,7 +28,6 @@ function issueAccessToken(user) {
     env.JWT_SECRET,
     { expiresIn: env.JWT_EXPIRES_IN }
   );
-  return token;
 }
 
 export const authService = {
