@@ -103,4 +103,4 @@ All requests send `Content-Type: application/json`. Error responses should retur
 
 ### 7. Recommended Phase 2 Addition: Dashboard Metrics
 - **Method & Path:** `GET /api/dashboard/metrics`
-- **Purpose:** Replace the temporary `getAllLeads()` (`pageSize=1000`) call with server-side SQL aggregations from Neon PostgreSQL (`DashboardMetrics` in `src/types/lead.ts`).
+- **Purpose:** Replace the temporary `getAllLeads()` (`pageSize=1000`) call with server-side SQL aggregations from Supabase PostgreSQL (`DashboardMetrics` in `src/types/lead.ts`).

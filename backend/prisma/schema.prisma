@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  AGENT
+}
+
+enum LeadStatus {
+  INTERESTED
+  CONTACTED
+  RESPONDED
+  ONBOARDING_REQUESTED
+  CONVERTED
+  LOST
+  PAUSED
+  OPTED_OUT
+}
+
+enum ActivityType {
+  OUTBOUND_MESSAGE
+  INBOUND_REPLY
+  NOTE
+  STATUS_CHANGE
+  AUTOMATION_CHANGE
+  ASSIGNMENT_CHANGE
+  CONSENT_CHANGE
+}
+
+enum ActivityChannel {
+  EMAIL
+  WHATSAPP
+  SYSTEM
+  INTERNAL
+  SOCIAL
+}
+
+model User {
+  id           String    @id @default(uuid())
+  name         String
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  role         UserRole  @default(AGENT)
+  isActive     Boolean   @default(true) @map("is_active")
+  deletedAt    DateTime? @map("deleted_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  ownedLeads        Lead[]                 @relation("LeadOwner")
+  activities        LeadActivity[]         @relation("ActivityActor")
+  statusChanges     LeadStatusHistory[]    @relation("StatusChangedBy")
+  ownershipChanges  LeadOwnershipHistory[] @relation("OwnershipAssignedBy")
+  revokedTokens     RevokedToken[]
+
+  @@index([role])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model RevokedToken {
+  id        String   @id @default(uuid())
+  jti       String   @unique
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("revoked_tokens")
+}
+
+model Lead {
+  id             String     @id @default(uuid())
+  name           String
+  email          String
+  phone          String
+  source         String
+  message        String     @default("")
+  status         LeadStatus @default(INTERESTED)
+  assignedToId   String?    @map("assigned_to_id")
+  assignedToName String     @default("Unassigned") @map("assigned_to_name")
+  lastInboundAt  DateTime?  @map("last_inbound_at")
+  lastOutboundAt DateTime?  @map("last_outbound_at")
+  deletedAt      DateTime?  @map("deleted_at")
+  createdAt      DateTime   @default(now()) @map("created_at")
+  updatedAt      DateTime   @updatedAt @map("updated_at")
+
+  assignedTo       User?                  @relation("LeadOwner", fields: [assignedToId], references: [id], onDelete: SetNull)
+  consent          LeadConsent?
+  automation       FollowUpAutomation?
+  activities       LeadActivity[]
+  statusHistory    LeadStatusHistory[]
+  ownershipHistory LeadOwnershipHistory[]
+
+  @@index([status])
+  @@index([source])
+  @@index([assignedToName])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@index([email])
+  @@map("leads")
+}
+
+model LeadConsent {
+  id              String    @id @default(uuid())
+  leadId          String    @unique @map("lead_id")
+  emailConsent    Boolean   @default(false) @map("email_consent")
+  whatsappConsent Boolean   @default(false) @map("whatsapp_consent")
+  optedOut        Boolean   @default(false) @map("opted_out")
+  optedOutAt      DateTime? @map("opted_out_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@map("lead_consents")
+}
+
+model FollowUpAutomation {
+  id             String    @id @default(uuid())
+  leadId         String    @unique @map("lead_id")
+  followUpActive Boolean   @default(true) @map("follow_up_active")
+  nextFollowUpAt DateTime? @map("next_follow_up_at")
+  pausedAt       DateTime? @map("paused_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([followUpActive, nextFollowUpAt])
+  @@map("follow_up_automations")
+}
+
+model LeadActivity {
+  id          String          @id @default(uuid())
+  leadId      String          @map("lead_id")
+  type        ActivityType
+  channel     ActivityChannel
+  summary     String
+  content     String?
+  actor       String
+  actorUserId String?         @map("actor_user_id")
+  metadata    Json?
+  createdAt   DateTime        @default(now()) @map("created_at")
+
+  lead      Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  actorUser User? @relation("ActivityActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+  @@map("lead_activities")
+}
+
+model LeadStatusHistory {
+  id            String      @id @default(uuid())
+  leadId        String      @map("lead_id")
+  fromStatus    LeadStatus? @map("from_status")
+  toStatus      LeadStatus  @map("to_status")
+  changedById   String?     @map("changed_by_id")
+  changedByName String      @map("changed_by_name")
+  reason        String?
+  createdAt     DateTime    @default(now()) @map("created_at")
+
+  lead      Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  changedBy User? @relation("StatusChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+  @@map("lead_status_history")
+}
+
+model LeadOwnershipHistory {
+  id             String   @id @default(uuid())
+  leadId         String   @map("lead_id")
+  fromOwner      String?  @map("from_owner")
+  toOwner        String   @map("to_owner")
+  assignedById   String?  @map("assigned_by_id")
+  assignedByName String   @map("assigned_by_name")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  lead       Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  assignedBy User? @relation("OwnershipAssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+  @@map("lead_ownership_history")
+}

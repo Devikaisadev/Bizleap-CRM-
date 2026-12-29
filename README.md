@@ -1,6 +1,6 @@
 # BizLeap CRM — Lead Management Portal (Frontend)
 
-A responsive Lead Management CRM portal built with **React 18 + Vite 6 + TypeScript + Tailwind CSS**, styled with the BizLeap visual system and prepared for Express + PostgreSQL (Neon) + n8n backend integration.
+A responsive Lead Management CRM portal built with **React 18 + Vite 6 + TypeScript + Tailwind CSS**, styled with the BizLeap visual system and prepared for Express + Supabase PostgreSQL + n8n backend integration.
 
 ## Visual System
 - **Primary text / sidebar:** Charcoal `#292929`
@@ -26,7 +26,7 @@ Supported statuses: `Interested`, `Contacted`, `Responded`, `Onboarding Requeste
 
 ## Project Structure
 - `frontend/` — React + Vite + TypeScript + Tailwind CSS web portal
-- `backend/` — Reserved for Express + Neon PostgreSQL + n8n API (Phase 2)
+- `backend/` — Express + Supabase PostgreSQL + Prisma API (Phase 2)
 - [`FRONTEND_AUDIT.md`](FRONTEND_AUDIT.md) — Phase 1 audit findings, fixes, and remaining limitations
 - [`API_INTEGRATION_PLAN.md`](API_INTEGRATION_PLAN.md) — Required backend endpoints and request/response contracts
 
@@ -40,7 +40,7 @@ To connect a backend API:
 3. Set `VITE_API_BASE_URL=http://localhost:4000` (or your API server URL)
 
 ## Security Note
-This frontend does **not** connect directly to Neon/PostgreSQL and contains no database credentials, n8n webhook secrets, or AI provider keys. Keep all secrets exclusively on the backend server.
+This frontend does **not** connect directly to Supabase/PostgreSQL and contains no database credentials, Supabase service-role keys, n8n webhook secrets, or AI provider keys. Keep all secrets exclusively on the backend server.
 
 ## Development
 ```bash
