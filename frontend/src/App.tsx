@@ -16,10 +16,56 @@ import { LeadsPage } from './pages/LeadsPage';
 import { LeadDetailPage } from './pages/LeadDetailPage';
 import { LeadFormPage } from './pages/LeadFormPage';
 
+interface ParsedHashRoute {
+  route: AppRoute;
+  leadId: string | null;
+}
+
+function parseHashRoute(): ParsedHashRoute {
+  const hash = window.location.hash.replace(/^#/, '');
+  if (!hash || hash === '/' || hash === '/dashboard') {
+    return { route: 'dashboard', leadId: null };
+  }
+  if (hash === '/leads') {
+    return { route: 'leads', leadId: null };
+  }
+  if (hash === '/leads/new') {
+    return { route: 'lead-create', leadId: null };
+  }
+  const editMatch = hash.match(/^\/leads\/([^/]+)\/edit$/);
+  if (editMatch) {
+    return { route: 'lead-edit', leadId: decodeURIComponent(editMatch[1]) };
+  }
+  const detailMatch = hash.match(/^\/leads\/([^/]+)$/);
+  if (detailMatch) {
+    return { route: 'lead-detail', leadId: decodeURIComponent(detailMatch[1]) };
+  }
+  return { route: 'dashboard', leadId: null };
+}
+
+function buildHash(route: AppRoute, leadId?: string | null): string {
+  switch (route) {
+    case 'leads':
+      return '#/leads';
+    case 'lead-create':
+      return '#/leads/new';
+    case 'lead-detail':
+      return leadId ? `#/leads/${encodeURIComponent(leadId)}` : '#/leads';
+    case 'lead-edit':
+      return leadId ? `#/leads/${encodeURIComponent(leadId)}/edit` : '#/leads';
+    case 'dashboard':
+    default:
+      return '#/dashboard';
+  }
+}
+
 export function App() {
-  const [route, setRoute] = useState<AppRoute>('dashboard');
+  const initialRoute = parseHashRoute();
+  const [route, setRoute] = useState<AppRoute>(initialRoute.route);
   const [leads, setLeads] = useState<Lead[]>([]);
-  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+  const [loadingLeads, setLoadingLeads] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(initialRoute.leadId);
   const [leadsStatusFilter, setLeadsStatusFilter] = useState<LeadStatus | 'All'>('All');
   const [refreshToken, setRefreshToken] = useState(0);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -37,17 +83,46 @@ export function App() {
   }, []);
 
   const loadAllLeads = useCallback(async () => {
+    setLoadingLeads(true);
+    setLoadError(null);
     try {
       const all = await leadService.getAllLeads();
       setLeads(all);
-    } catch {
-      pushToast('Failed to load leads from service layer.', 'error');
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to load leads from service layer.';
+      setLoadError(message);
+      pushToast(message, 'error');
+    } finally {
+      setLoadingLeads(false);
     }
   }, [pushToast]);
 
   useEffect(() => {
     loadAllLeads();
   }, [loadAllLeads]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const parsed = parseHashRoute();
+      setRoute(parsed.route);
+      if (parsed.leadId) setSelectedLeadId(parsed.leadId);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const navigateTo = useCallback((nextRoute: AppRoute, leadId?: string | null) => {
+    const nextHash = buildHash(nextRoute, leadId);
+    if (window.location.hash !== nextHash) {
+      window.location.hash = nextHash;
+    }
+    if (leadId !== undefined) {
+      setSelectedLeadId(leadId);
+    }
+    setRoute(nextRoute);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   const bumpRefresh = useCallback(async () => {
     await loadAllLeads();
@@ -60,33 +135,26 @@ export function App() {
     if (nextRoute === 'leads') {
       setLeadsStatusFilter('All');
     }
-    setRoute(nextRoute);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo(nextRoute, nextRoute === 'lead-create' ? null : undefined);
   };
 
   const handleViewLead = (leadId: string) => {
-    setSelectedLeadId(leadId);
-    setRoute('lead-detail');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo('lead-detail', leadId);
   };
 
   const handleEditLead = (leadId: string) => {
-    setSelectedLeadId(leadId);
-    setRoute('lead-edit');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo('lead-edit', leadId);
   };
 
   const handleFilterByStatus = (status: LeadStatus) => {
     setLeadsStatusFilter(status);
-    setRoute('leads');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo('leads');
   };
 
   const handleCreateLead = async (input: CreateLeadInput) => {
     const created = await leadService.createLead(input);
     await bumpRefresh();
-    setSelectedLeadId(created.id);
-    setRoute('lead-detail');
+    navigateTo('lead-detail', created.id);
     pushToast(`Added lead "${created.name}".`);
   };
 
@@ -94,7 +162,7 @@ export function App() {
     if (!selectedLeadId) return;
     const updated = await leadService.updateLead(selectedLeadId, input);
     await bumpRefresh();
-    setRoute('lead-detail');
+    navigateTo('lead-detail', selectedLeadId);
     pushToast(`Updated "${updated.name}".`);
   };
 
@@ -199,6 +267,9 @@ export function App() {
         {route === 'dashboard' && (
           <DashboardPage
             leads={leads}
+            loading={loadingLeads}
+            error={loadError}
+            onRetry={loadAllLeads}
             onViewLead={handleViewLead}
             onFilterByStatus={handleFilterByStatus}
             onNavigateToLeads={() => handleNavigate('leads')}

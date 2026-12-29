@@ -18,14 +18,16 @@ import {
 } from '../utils/leadHelpers';
 import { API_CONFIG, apiRequest } from './apiClient';
 
-const STORAGE_KEY = 'biztask_crm_mock_leads_v1';
+const STORAGE_KEY = 'bizleap_crm_mock_leads_v1';
+const LEGACY_STORAGE_KEY = 'biztask_crm_mock_leads_v1';
 
-// Small simulated latency so loading states feel realistic in demo mode
 const simulateDelay = (ms = 120) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function loadMockLeads(): Lead[] {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) ||
+      window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Lead[];
       if (Array.isArray(parsed) && parsed.length > 0) {
@@ -240,7 +242,7 @@ export const leadService = {
       }, WhatsApp consent: ${input.whatsappConsent ? 'Yes' : 'No'}.`,
       actor: 'You',
       createdAt: nowIso,
-      isDemo: true,
+      isDemo: false,
     };
 
     const newLead: Lead = {
@@ -298,6 +300,19 @@ export const leadService = {
       );
     }
 
+    // Enforce business rule: opted-out leads cannot be moved to another status or re-consented unless explicitly re-opted in
+    if (
+      existing.optedOut &&
+      input.optedOut !== false &&
+      ((input.status !== undefined && input.status !== 'Opted Out') ||
+        input.emailConsent === true ||
+        input.whatsappConsent === true)
+    ) {
+      throw new Error(
+        'Opted-out leads have automation and channel consent locked. Re-opt-in is required before changing status or consent.'
+      );
+    }
+
     const nextOptedOut =
       input.optedOut !== undefined
         ? input.optedOut
@@ -325,7 +340,7 @@ export const leadService = {
             : undefined,
         actor: 'You',
         createdAt: nowIso,
-        isDemo: true,
+        isDemo: false,
         metadata: { fromStatus: existing.status, toStatus: nextStatus },
       });
     }
@@ -339,7 +354,7 @@ export const leadService = {
         summary: `Owner changed from ${existing.assignedTo} to ${input.assignedTo}`,
         actor: 'You',
         createdAt: nowIso,
-        isDemo: true,
+        isDemo: false,
         metadata: { fromOwner: existing.assignedTo, toOwner: input.assignedTo },
       });
     }
@@ -372,7 +387,7 @@ export const leadService = {
         }`,
         actor: 'You',
         createdAt: nowIso,
-        isDemo: true,
+        isDemo: false,
       });
     }
 
@@ -435,7 +450,7 @@ export const leadService = {
       content: input.content?.trim() || undefined,
       actor: input.actor || 'You',
       createdAt: nowIso,
-      isDemo: true,
+      isDemo: false,
     };
 
     let lastOutboundAt = existing.lastOutboundAt;
@@ -455,7 +470,7 @@ export const leadService = {
           summary: 'Status automatically updated to Contacted',
           actor: 'System',
           createdAt: nowIso,
-          isDemo: true,
+          isDemo: false,
           metadata: { fromStatus: 'Interested', toStatus: 'Contacted' },
         });
       }
@@ -471,7 +486,7 @@ export const leadService = {
           summary: `Status automatically updated from ${existing.status} to Responded`,
           actor: 'System',
           createdAt: nowIso,
-          isDemo: true,
+          isDemo: false,
           metadata: { fromStatus: existing.status, toStatus: 'Responded' },
         });
       }
@@ -520,7 +535,7 @@ export const leadService = {
       content: 'Follow-up automation paused. Scheduled follow-ups will be skipped for this lead.',
       actor: 'You',
       createdAt: nowIso,
-      isDemo: true,
+      isDemo: false,
       metadata: { automationState: 'paused' },
     };
 
@@ -565,7 +580,7 @@ export const leadService = {
       content: 'Follow-up automation resumed. Next follow-up is active.',
       actor: 'You',
       createdAt: nowIso,
-      isDemo: true,
+      isDemo: false,
       metadata: { automationState: 'active' },
     };
 

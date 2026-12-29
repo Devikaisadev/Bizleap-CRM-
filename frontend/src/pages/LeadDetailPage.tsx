@@ -65,6 +65,7 @@ export function LeadDetailPage({
   const [summary, setSummary] = useState('');
   const [content, setContent] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [optOutOpen, setOptOutOpen] = useState(false);
@@ -74,6 +75,12 @@ export function LeadDetailPage({
 
   const handleStatusChange = async (newStatus: LeadStatus) => {
     setStatusError(null);
+    if (lead.optedOut && newStatus !== 'Opted Out') {
+      setStatusError(
+        'Opted-out leads have status and consent locked. Re-opt-in is required before changing status.'
+      );
+      return;
+    }
     if (newStatus === 'Opted Out') {
       setOptOutOpen(true);
       return;
@@ -84,10 +91,13 @@ export function LeadDetailPage({
       );
       return;
     }
+    setActionLoading(true);
     try {
       await onUpdateStatus(lead.id, newStatus);
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : 'Unable to update status');
+    } finally {
+      setActionLoading(false);
     }
   };
 
@@ -186,8 +196,16 @@ export function LeadDetailPage({
             (lead.followUpActive ? (
               <button
                 type="button"
-                onClick={() => onPauseAutomation(lead.id)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9CCB8] bg-biz-beige px-3.5 py-2 text-sm font-semibold text-biz-beige-ink hover:bg-[#e7dccb]"
+                disabled={actionLoading}
+                onClick={async () => {
+                  setActionLoading(true);
+                  try {
+                    await onPauseAutomation(lead.id);
+                  } finally {
+                    setActionLoading(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9CCB8] bg-biz-beige px-3.5 py-2 text-sm font-semibold text-biz-beige-ink hover:bg-[#e7dccb] disabled:opacity-60"
               >
                 <PauseCircle className="h-4 w-4" aria-hidden="true" />
                 Pause Automation
@@ -195,8 +213,16 @@ export function LeadDetailPage({
             ) : (
               <button
                 type="button"
-                onClick={() => onResumeAutomation(lead.id)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-biz-yellow px-3.5 py-2 text-sm font-semibold text-biz-charcoal hover:bg-biz-yellow-hover"
+                disabled={actionLoading}
+                onClick={async () => {
+                  setActionLoading(true);
+                  try {
+                    await onResumeAutomation(lead.id);
+                  } finally {
+                    setActionLoading(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-biz-yellow px-3.5 py-2 text-sm font-semibold text-biz-charcoal hover:bg-biz-yellow-hover disabled:opacity-60"
               >
                 <PlayCircle className="h-4 w-4" aria-hidden="true" />
                 Resume Automation
@@ -318,8 +344,9 @@ export function LeadDetailPage({
                 <select
                   id="detail-status"
                   value={lead.status}
+                  disabled={lead.optedOut || actionLoading}
                   onChange={(e) => handleStatusChange(e.target.value as LeadStatus)}
-                  className="w-full rounded-lg border border-biz-border bg-white px-3 py-2 text-sm text-biz-charcoal focus:border-biz-charcoal focus:outline-none"
+                  className="w-full rounded-lg border border-biz-border bg-white px-3 py-2 text-sm text-biz-charcoal focus:border-biz-charcoal focus:outline-none disabled:cursor-not-allowed disabled:bg-biz-bg/60 disabled:opacity-75"
                 >
                   {LEAD_STATUSES.map((st) => (
                     <option key={st} value={st} disabled={st === 'Contacted' && !canContact}>
@@ -328,6 +355,11 @@ export function LeadDetailPage({
                     </option>
                   ))}
                 </select>
+                {lead.optedOut && (
+                  <p className="mt-1.5 text-xs text-biz-charcoal-muted">
+                    Status is locked because this lead has opted out of communications.
+                  </p>
+                )}
                 {!canContact && !lead.optedOut && (
                   <p className="mt-1.5 text-xs text-biz-charcoal-muted">
                     Rule: Lead cannot be marked <strong>Contacted</strong> until the first outbound
@@ -335,7 +367,10 @@ export function LeadDetailPage({
                   </p>
                 )}
                 {statusError && (
-                  <div className="mt-2 flex items-start gap-2 rounded-lg border border-[#E2CECE] bg-[#FDF8F8] p-2.5 text-xs text-[#6E3B3B]">
+                  <div
+                    role="alert"
+                    className="mt-2 flex items-start gap-2 rounded-lg border border-[#E2CECE] bg-[#FDF8F8] p-2.5 text-xs text-[#6E3B3B]"
+                  >
                     <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>{statusError}</span>
                   </div>

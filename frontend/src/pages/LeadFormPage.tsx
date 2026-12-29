@@ -261,6 +261,7 @@ export function LeadFormPage({ mode, initialLead, onCancel, onSubmit }: LeadForm
               <select
                 id="lead-status"
                 value={status}
+                disabled={mode === 'edit' && Boolean(initialLead?.optedOut)}
                 onChange={(e) => {
                   const next = e.target.value as LeadStatus;
                   setStatus(next);
@@ -272,7 +273,7 @@ export function LeadFormPage({ mode, initialLead, onCancel, onSubmit }: LeadForm
                 }}
                 aria-invalid={Boolean(errors.status)}
                 aria-describedby={errors.status ? 'lead-status-error' : undefined}
-                className={`w-full rounded-lg border px-3 py-2.5 text-sm text-biz-charcoal focus:outline-none ${
+                className={`w-full rounded-lg border px-3 py-2.5 text-sm text-biz-charcoal focus:outline-none disabled:cursor-not-allowed disabled:bg-biz-bg/60 disabled:opacity-75 ${
                   errors.status
                     ? 'border-[#B85C5C] bg-[#FDF8F8]'
                     : 'border-biz-border bg-white focus:border-biz-charcoal'

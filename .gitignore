@@ -1,20 +1,29 @@
 # Dependencies
 node_modules/
+**/node_modules/
 .pnp
-.pnp.js
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
 
 # Build outputs
 dist/
 dist-ssr/
 build/
+out/
 *.tsbuildinfo
 
 # Environment variables & secrets
 .env
 .env.*
 !.env.example
+*.pem
+*.key
 
-# Logs
+# Logs & runtime files
 logs/
 *.log
 npm-debug.log*
@@ -22,14 +31,22 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+*.pid
+*.seed
+*.pid.lock
 
 # Testing & coverage
 coverage/
+.nyc_output/
+playwright-report/
+test-results/
 
 # Cache & temp files
 .vite/
 .vite-temp/
 .cache/
+.eslintcache
+.stylelintcache
 *.local
 *.tmp
 *.bak
