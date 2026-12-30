@@ -4,20 +4,24 @@ import {
   ArrowUp,
   ArrowUpDown,
   Ban,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Edit3,
   Eye,
   Filter,
   Mail,
+  MoreVertical,
   PauseCircle,
   Phone,
   PlayCircle,
   Plus,
   Search,
+  Trash2,
   UserPlus,
   X,
 } from 'lucide-react';
+import { STATUS_STYLE_MAP } from '../constants/leadStyles';
 import {
   LEAD_OWNERS,
   LEAD_SOURCES,
@@ -29,14 +33,21 @@ import {
 } from '../types/lead';
 import { leadService } from '../services/leadService';
 import {
+  canSetStatusContacted,
   formatDateTime,
   formatRelativeTime,
   getInitials,
   getLastActivityTimestamp,
   isFollowUpOverdue,
 } from '../utils/leadHelpers';
-import { AutomationBadge, ConsentPills, StatusBadge } from '../components/StatusBadge';
+import { AutomationBadge } from '../components/StatusBadge';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+
+function formatSourceLabel(source: string): string {
+  const trimmed = source.trim();
+  if (!trimmed) return '—';
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
 
 interface LeadsPageProps {
   initialStatusFilter?: LeadStatus | 'All';
@@ -45,9 +56,11 @@ interface LeadsPageProps {
   onEditLead: (leadId: string) => void;
   onCreateLead: () => void;
   onAssignOwner: (leadId: string, owner: string) => Promise<void>;
+  onUpdateStatus: (leadId: string, status: LeadStatus) => Promise<void>;
   onPauseAutomation: (leadId: string) => Promise<void>;
   onResumeAutomation: (leadId: string) => Promise<void>;
   onMarkOptedOut: (leadId: string) => Promise<void>;
+  onDeleteLead: (leadId: string) => Promise<void>;
 }
 
 export function LeadsPage({
@@ -57,9 +70,11 @@ export function LeadsPage({
   onEditLead,
   onCreateLead,
   onAssignOwner,
+  onUpdateStatus,
   onPauseAutomation,
   onResumeAutomation,
   onMarkOptedOut,
+  onDeleteLead,
 }: LeadsPageProps) {
   const [filters, setFilters] = useState<LeadListFilters>({
     search: '',
@@ -90,6 +105,9 @@ export function LeadsPage({
   const [selectedOwner, setSelectedOwner] = useState<string>('Unassigned');
   const [assignSubmitting, setAssignSubmitting] = useState(false);
   const [optOutTarget, setOptOutTarget] = useState<Lead | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Lead | null>(null);
+  const [openMenuLeadId, setOpenMenuLeadId] = useState<string | null>(null);
+  const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
 
   useEffect(() => {
     setFilters((prev) => ({
@@ -129,6 +147,20 @@ export function LeadsPage({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [assignModalLead, assignSubmitting]);
+
+  useEffect(() => {
+    if (!openMenuLeadId) return;
+    const handleClose = () => setOpenMenuLeadId(null);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenuLeadId(null);
+    };
+    window.addEventListener('click', handleClose);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('click', handleClose);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openMenuLeadId]);
 
   const updateFilter = <K extends keyof LeadListFilters>(key: K, value: LeadListFilters[K]) => {
     setFilters((prev) => ({
@@ -208,6 +240,64 @@ export function LeadsPage({
     if (!optOutTarget) return;
     await onMarkOptedOut(optOutTarget.id);
     setOptOutTarget(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    await onDeleteLead(deleteTarget.id);
+    setDeleteTarget(null);
+  };
+
+  const handleRowStatusChange = async (lead: Lead, nextStatus: LeadStatus) => {
+    if (nextStatus === lead.status) return;
+    if (nextStatus === 'Opted Out') {
+      setOptOutTarget(lead);
+      return;
+    }
+    setStatusUpdatingId(lead.id);
+    try {
+      await onUpdateStatus(lead.id, nextStatus);
+    } finally {
+      setStatusUpdatingId(null);
+    }
+  };
+
+  const renderStatusSelect = (lead: Lead) => {
+    const style = STATUS_STYLE_MAP[lead.status];
+    const canContact = canSetStatusContacted(lead);
+    const isLocked = lead.optedOut || statusUpdatingId === lead.id;
+
+    return (
+      <div className="relative inline-flex items-center">
+        <span
+          className={`pointer-events-none absolute left-2.5 h-1.5 w-1.5 rounded-full ${style.dot}`}
+          aria-hidden="true"
+        />
+        <select
+          aria-label={`Status for ${lead.name}`}
+          value={lead.status}
+          disabled={isLocked}
+          onChange={(e) => handleRowStatusChange(lead, e.target.value as LeadStatus)}
+          className={`appearance-none rounded-full border py-1 pl-6 pr-6 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-biz-charcoal/30 disabled:cursor-not-allowed disabled:opacity-80 ${style.bg} ${style.text} ${style.border}`}
+        >
+          {LEAD_STATUSES.map((st) => (
+            <option
+              key={st}
+              value={st}
+              disabled={st === 'Contacted' && !canContact}
+              className="bg-white text-biz-charcoal"
+            >
+              {st}
+              {st === 'Contacted' && !canContact ? ' (after 1st msg)' : ''}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          className={`pointer-events-none absolute right-2 h-3 w-3 ${style.text}`}
+          aria-hidden="true"
+        />
+      </div>
+    );
   };
 
   const startItem = data.total === 0 ? 0 : (data.page - 1) * data.pageSize + 1;
@@ -420,9 +510,9 @@ export function LeadsPage({
       </div>
 
       {/* Results Container */}
-      <div className="overflow-hidden rounded-xl border border-biz-border bg-white shadow-card">
+      <div className="rounded-xl border border-biz-border bg-white shadow-card">
         {/* Desktop Table */}
-        <div className="hidden overflow-x-auto lg:block">
+        <div className="hidden overflow-visible lg:block">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-biz-border bg-biz-bg/70 text-xs font-semibold uppercase tracking-wide text-biz-charcoal-muted">
@@ -555,22 +645,14 @@ export function LeadsPage({
                       </td>
 
                       <td className="px-4 py-4">
-                        <span className="inline-block rounded-md border border-biz-border bg-biz-bg px-2 py-0.5 text-xs font-medium text-biz-charcoal">
-                          {lead.source}
+                        <span className="inline-block rounded-md border border-biz-border bg-biz-bg px-2.5 py-1 text-xs font-medium text-biz-charcoal">
+                          {formatSourceLabel(lead.source)}
                         </span>
-                        <div className="mt-1.5">
-                          <ConsentPills
-                            emailConsent={lead.emailConsent}
-                            whatsappConsent={lead.whatsappConsent}
-                            optedOut={lead.optedOut}
-                            compact
-                          />
-                        </div>
                       </td>
 
                       <td className="px-4 py-4">
                         <div className="flex flex-col items-start gap-1.5">
-                          <StatusBadge status={lead.status} />
+                          {renderStatusSelect(lead)}
                           <AutomationBadge active={lead.followUpActive} optedOut={lead.optedOut} />
                         </div>
                       </td>
@@ -621,66 +703,120 @@ export function LeadsPage({
                       </td>
 
                       <td className="px-5 py-4 text-right">
-                        <div className="inline-flex items-center justify-end gap-1">
+                        <div className="relative inline-block text-left">
                           <button
                             type="button"
-                            onClick={() => onViewLead(lead.id)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenMenuLeadId((prev) => (prev === lead.id ? null : lead.id));
+                            }}
                             className="rounded-lg p-1.5 text-biz-charcoal-muted hover:bg-biz-bg hover:text-biz-charcoal"
-                            title="View lead details"
-                            aria-label={`View ${lead.name}`}
+                            title="More actions"
+                            aria-label={`Actions for ${lead.name}`}
+                            aria-haspopup="menu"
+                            aria-expanded={openMenuLeadId === lead.id}
                           >
-                            <Eye className="h-4 w-4" />
+                            <MoreVertical className="h-4 w-4" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => onEditLead(lead.id)}
-                            className="rounded-lg p-1.5 text-biz-charcoal-muted hover:bg-biz-bg hover:text-biz-charcoal"
-                            title="Edit lead"
-                            aria-label={`Edit ${lead.name}`}
-                          >
-                            <Edit3 className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenAssign(lead)}
-                            className="rounded-lg p-1.5 text-biz-charcoal-muted hover:bg-biz-bg hover:text-biz-charcoal"
-                            title="Assign owner"
-                            aria-label={`Assign owner for ${lead.name}`}
-                          >
-                            <UserPlus className="h-4 w-4" />
-                          </button>
-                          {!lead.optedOut &&
-                            (lead.followUpActive ? (
-                              <button
-                                type="button"
-                                onClick={() => onPauseAutomation(lead.id)}
-                                className="rounded-lg p-1.5 text-biz-charcoal-muted hover:bg-biz-beige/70 hover:text-biz-beige-ink"
-                                title="Pause automation"
-                                aria-label={`Pause automation for ${lead.name}`}
-                              >
-                                <PauseCircle className="h-4 w-4" />
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => onResumeAutomation(lead.id)}
-                                className="rounded-lg p-1.5 text-biz-charcoal-muted hover:bg-[#E4EFE8] hover:text-[#25543A]"
-                                title="Resume automation"
-                                aria-label={`Resume automation for ${lead.name}`}
-                              >
-                                <PlayCircle className="h-4 w-4" />
-                              </button>
-                            ))}
-                          {!lead.optedOut && (
-                            <button
-                              type="button"
-                              onClick={() => setOptOutTarget(lead)}
-                              className="rounded-lg p-1.5 text-biz-charcoal-muted hover:bg-[#F3EAEA] hover:text-[#6E3B3B]"
-                              title="Mark opted out"
-                              aria-label={`Mark ${lead.name} as opted out`}
+
+                          {openMenuLeadId === lead.id && (
+                            <div
+                              role="menu"
+                              onClick={(e) => e.stopPropagation()}
+                              className="absolute right-0 z-30 mt-1.5 w-48 origin-top-right rounded-xl border border-biz-border bg-white py-1.5 text-left shadow-elevated"
                             >
-                              <Ban className="h-4 w-4" />
-                            </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuLeadId(null);
+                                  onViewLead(lead.id);
+                                }}
+                                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-biz-charcoal hover:bg-biz-bg"
+                              >
+                                <Eye className="h-3.5 w-3.5 text-biz-charcoal-muted" />
+                                View Details
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuLeadId(null);
+                                  onEditLead(lead.id);
+                                }}
+                                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-biz-charcoal hover:bg-biz-bg"
+                              >
+                                <Edit3 className="h-3.5 w-3.5 text-biz-charcoal-muted" />
+                                Edit Lead
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuLeadId(null);
+                                  handleOpenAssign(lead);
+                                }}
+                                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-biz-charcoal hover:bg-biz-bg"
+                              >
+                                <UserPlus className="h-3.5 w-3.5 text-biz-charcoal-muted" />
+                                Assign Owner
+                              </button>
+                              {!lead.optedOut &&
+                                (lead.followUpActive ? (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setOpenMenuLeadId(null);
+                                      onPauseAutomation(lead.id);
+                                    }}
+                                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-biz-charcoal hover:bg-biz-bg"
+                                  >
+                                    <PauseCircle className="h-3.5 w-3.5 text-biz-charcoal-muted" />
+                                    Pause Automation
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setOpenMenuLeadId(null);
+                                      onResumeAutomation(lead.id);
+                                    }}
+                                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-biz-charcoal hover:bg-biz-bg"
+                                  >
+                                    <PlayCircle className="h-3.5 w-3.5 text-biz-charcoal-muted" />
+                                    Resume Automation
+                                  </button>
+                                ))}
+                              {!lead.optedOut && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setOpenMenuLeadId(null);
+                                    setOptOutTarget(lead);
+                                  }}
+                                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-[#6E3B3B] hover:bg-[#FDF8F8]"
+                                >
+                                  <Ban className="h-3.5 w-3.5" />
+                                  Mark Opted Out
+                                </button>
+                              )}
+                              <div className="my-1 border-t border-biz-border" />
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuLeadId(null);
+                                  setDeleteTarget(lead);
+                                }}
+                                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-[#8B3A3A] hover:bg-[#FDF8F8]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Delete Lead
+                              </button>
+                            </div>
                           )}
                         </div>
                       </td>
@@ -754,12 +890,12 @@ export function LeadsPage({
                       <div className="mt-0.5 text-xs text-biz-charcoal-muted">{lead.email}</div>
                       <div className="text-xs text-biz-charcoal-muted">{lead.phone}</div>
                     </div>
-                    <StatusBadge status={lead.status} />
+                    {renderStatusSelect(lead)}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 text-xs text-biz-charcoal-muted">
                     <span className="rounded border border-biz-border bg-biz-bg px-2 py-0.5 font-medium text-biz-charcoal">
-                      {lead.source}
+                      {formatSourceLabel(lead.source)}
                     </span>
                     <span>Owner: {lead.assignedTo}</span>
                     <span>·</span>
@@ -824,6 +960,13 @@ export function LeadsPage({
                         Opt Out
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(lead)}
+                      className="rounded-lg border border-[#E2CECE] bg-[#FDF8F8] px-3 py-1.5 text-xs font-semibold text-[#8B3A3A]"
+                    >
+                      Delete
+                    </button>
                   </div>
                 </div>
               );
@@ -942,6 +1085,16 @@ export function LeadsPage({
         confirmLabel="Mark Opted Out"
         onConfirm={handleConfirmOptOut}
         onCancel={() => setOptOutTarget(null)}
+      />
+
+      {/* Delete Lead Confirmation Dialog */}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={`Delete ${deleteTarget?.name ?? 'lead'}?`}
+        description="This will remove the lead from the active CRM directory and stop any scheduled follow-up automation."
+        confirmLabel="Delete Lead"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
       />
     </div>
   );

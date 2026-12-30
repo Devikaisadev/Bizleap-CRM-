@@ -20,5 +20,6 @@ router.patch('/:id', validateBody(updateLeadSchema), leadController.update);
 router.post('/:id/activities', validateBody(createActivitySchema), leadController.addActivity);
 router.post('/:id/automation/pause', leadController.pauseAutomation);
 router.post('/:id/automation/resume', leadController.resumeAutomation);
+router.delete('/:id', leadController.remove);
 
 export default router;

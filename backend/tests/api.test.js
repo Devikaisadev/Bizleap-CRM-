@@ -359,5 +359,17 @@ describe('BizLeap CRM Backend API Integration Tests', () => {
     assert.equal(dupRes.status, 200);
     assert.equal(dupRes.body.deduplicated, true);
     assert.equal(dupRes.body.leadId, createdN8nLeadId);
+
+    const delRes = await api(`/api/leads/${createdN8nLeadId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(delRes.status, 200);
+    assert.equal(delRes.body.deleted, true);
+
+    const afterDel = await api(`/api/leads/${createdN8nLeadId}`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(afterDel.status, 404);
   });
 });

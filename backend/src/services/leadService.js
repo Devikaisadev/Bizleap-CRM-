@@ -727,6 +727,38 @@ export const leadService = {
     return serializeLead(updated);
   },
 
+  async deleteLead(id) {
+    const existing = await prisma.lead.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      throw new AppError('Lead not found.', 404, 'NOT_FOUND');
+    }
+
+    await prisma.lead.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(),
+        automation: {
+          upsert: {
+            create: {
+              followUpActive: false,
+              pausedAt: new Date(),
+            },
+            update: {
+              followUpActive: false,
+              pausedAt: new Date(),
+            },
+          },
+        },
+      },
+    });
+
+    return { deleted: true, id };
+  },
+
   async getDashboardMetrics() {
     const leads = await prisma.lead.findMany({
       where: { deletedAt: null },

@@ -2,7 +2,6 @@ import { ReactNode, useEffect, useState } from 'react';
 import {
   LayoutDashboard,
   Menu,
-  Plus,
   Users,
   X,
 } from 'lucide-react';
@@ -58,12 +57,6 @@ export function Layout({
       icon: Users,
       badge: totalLeads,
       isActive: activeRoute === 'leads' || activeRoute === 'lead-detail',
-    },
-    {
-      id: 'lead-create',
-      label: 'Add Lead',
-      icon: Plus,
-      isActive: activeRoute === 'lead-create' || activeRoute === 'lead-edit',
     },
   ];
 
