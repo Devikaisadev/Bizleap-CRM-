@@ -8,7 +8,7 @@ export const n8nLeadIngestSchema = z
     contactName: z.string().trim().max(120).optional(),
     companyName: z.string().trim().max(150).optional(),
     email: z.string().trim().email('Valid email is required').toLowerCase(),
-    phone: z.string().trim().max(40).optional().default('Not provided'),
+    phone: z.string().trim().max(40).optional().default(''),
     service: z.string().trim().max(120).optional(),
     source: z.string().trim().min(1).max(60).optional().default('Gmail'),
     channel: z.enum(CHANNELS).optional().default('Email'),

@@ -26,6 +26,7 @@ import {
 } from '../types/lead';
 import {
   canSetStatusContacted,
+  extractLeadMeta,
   formatDateTime,
   formatRelativeTime,
   getInitials,
@@ -72,6 +73,7 @@ export function LeadDetailPage({
 
   const canContact = canSetStatusContacted(lead);
   const overdue = isFollowUpOverdue(lead);
+  const meta = extractLeadMeta(lead);
 
   const handleStatusChange = async (newStatus: LeadStatus) => {
     setStatusError(null);
@@ -298,6 +300,18 @@ export function LeadDetailPage({
                   <a href={`tel:${lead.phone}`} className="hover:underline">
                     {lead.phone}
                   </a>
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-biz-charcoal-muted">Company</dt>
+                <dd className="text-xs font-medium text-biz-charcoal">
+                  {meta.company || '—'}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-biz-charcoal-muted">Requested Service</dt>
+                <dd className="text-xs font-medium text-biz-charcoal">
+                  {meta.service || '—'}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-2">

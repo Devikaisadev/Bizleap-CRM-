@@ -16,8 +16,8 @@ const LEAD_INCLUDE = {
 };
 
 const TX_OPTIONS = {
-  maxWait: 10000,
-  timeout: 15000,
+  maxWait: 15000,
+  timeout: 30000,
 };
 
 function composeLeadMessage(input) {
@@ -143,7 +143,7 @@ export const integrationService = {
         data: {
           name: displayName,
           email: normalizedEmail,
-          phone: input.phone || 'Not provided',
+          phone: input.phone || '',
           source: input.source || 'Gmail',
           message: composedMessage,
           status: initialStatus,

@@ -1,0 +1,223 @@
+{
+  "name": "BizLeap CRM — Gmail Lead Ingestion",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "readStatus": "unread"
+        }
+      },
+      "id": "gmail-trigger",
+      "name": "1. Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.1,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nreturn items.map((item) => {\n  const raw = item.json;\n  const fromHeader = String(raw.from?.text || raw.from || '');\n  const emailMatch = fromHeader.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}/);\n  const email = (raw.email || (emailMatch ? emailMatch[0] : '')).trim().toLowerCase();\n  const nameFromHeader = fromHeader.replace(/<[^>]*>/g, '').replace(/\"/g, '').trim();\n  const contactName = String(raw.contactName || raw.contact_name || nameFromHeader || '').trim();\n  const companyName = String(raw.companyName || raw.company_name || '').trim();\n  const subject = String(raw.subject || '').trim();\n  const bodyText = String(raw.textPlain || raw.snippet || raw.message || '').trim();\n  const message = [subject, bodyText].filter(Boolean).join(' — ').slice(0, 2500);\n\n  return {\n    json: {\n      contactName,\n      companyName,\n      email,\n      phone: String(raw.phone || '').trim(),\n      service: String(raw.service || '').trim(),\n      source: 'Gmail',\n      channel: 'Email',\n      message,\n      emailConsent: false,\n      whatsappConsent: false,\n      outboundSent: false\n    }\n  };\n});"
+      },
+      "id": "extract-normalize",
+      "name": "2. Extract & Normalize Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "valid-email",
+              "leftValue": "={{ $json.email }}",
+              "rightValue": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            },
+            {
+              "id": "has-contact",
+              "leftValue": "={{ $json.contactName || $json.companyName }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "validate-lead",
+      "name": "3. Validate Lead Payload",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.BIZLEAP_API_BASE_URL || 'http://localhost:4000').replace(/\\/$/, '') + '/api/integrations/n8n/leads' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-n8n-secret",
+              "value": "={{ $env.BIZLEAP_N8N_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  companyName: $json.companyName || undefined,\n  contactName: $json.contactName || undefined,\n  email: $json.email,\n  phone: $json.phone || '',\n  service: $json.service || undefined,\n  source: $json.source,\n  channel: $json.channel,\n  message: $json.message,\n  emailConsent: false,\n  whatsappConsent: false,\n  outboundSent: false\n}) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "ingest-http",
+      "name": "4. POST to BizLeap CRM API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [960, 220],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.deduplicated }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "check-duplicate",
+      "name": "5. Duplicate or Created?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1220, 160]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((i) => ({\n  json: {\n    result: 'duplicate_logged',\n    leadId: i.json.leadId,\n    status: i.json.status\n  }\n}));"
+      },
+      "id": "duplicate-handled",
+      "name": "6a. Duplicate Logged",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1460, 80]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((i) => ({\n  json: {\n    result: 'lead_created',\n    leadId: i.json.leadId,\n    status: i.json.status\n  }\n}));"
+      },
+      "id": "lead-created",
+      "name": "6b. Lead Created Confirmation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1460, 240]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((i) => ({\n  json: {\n    result: 'ingestion_error',\n    error: i.json.error || i.json.message || 'Unknown error'\n  }\n}));"
+      },
+      "id": "handle-error",
+      "name": "7. Error Handler",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1220, 360]
+    }
+  ],
+  "connections": {
+    "1. Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "2. Extract & Normalize Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Extract & Normalize Lead": {
+      "main": [
+        [
+          {
+            "node": "3. Validate Lead Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Validate Lead Payload": {
+      "main": [
+        [
+          {
+            "node": "4. POST to BizLeap CRM API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. POST to BizLeap CRM API": {
+      "main": [
+        [
+          {
+            "node": "5. Duplicate or Created?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "7. Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Duplicate or Created?": {
+      "main": [
+        [
+          {
+            "node": "6a. Duplicate Logged",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "6b. Lead Created Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
