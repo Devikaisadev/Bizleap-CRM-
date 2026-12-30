@@ -90,4 +90,10 @@ export const leadService = {
       method: 'POST',
     });
   },
+
+  async deleteLead(id: string): Promise<{ deleted: boolean; id: string }> {
+    return apiRequest<{ deleted: boolean; id: string }>(`/api/leads/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
 };

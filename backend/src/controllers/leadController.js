@@ -72,5 +72,14 @@ export const leadController = {
       next(err);
     }
   },
+
+  async remove(req, res, next) {
+    try {
+      const result = await leadService.deleteLead(req.params.id);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
 };
 

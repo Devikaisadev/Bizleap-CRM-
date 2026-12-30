@@ -277,6 +277,17 @@ export function App() {
     pushToast('Activity added to timeline.');
   };
 
+  const handleDeleteLead = async (leadId: string) => {
+    try {
+      await leadService.deleteLead(leadId);
+      if (directLead?.id === leadId) setDirectLead(null);
+      await bumpRefresh();
+      pushToast('Lead deleted.', 'info');
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Unable to delete lead.', 'error');
+    }
+  };
+
   const pageMeta: Record<AppRoute, { title: string; subtitle: string }> = {
     dashboard: {
       title: 'Dashboard',
@@ -359,9 +370,11 @@ export function App() {
             onEditLead={handleEditLead}
             onCreateLead={() => handleNavigate('lead-create')}
             onAssignOwner={handleAssignOwner}
+            onUpdateStatus={handleUpdateStatus}
             onPauseAutomation={handlePauseAutomation}
             onResumeAutomation={handleResumeAutomation}
             onMarkOptedOut={handleMarkOptedOut}
+            onDeleteLead={handleDeleteLead}
           />
         )}
 
