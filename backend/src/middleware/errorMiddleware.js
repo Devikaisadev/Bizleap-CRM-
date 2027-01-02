@@ -39,6 +39,17 @@ export function errorHandler(err, _req, res, _next) {
     });
   }
 
+  const dbConnectionCodes = new Set(['P1001', 'P1002', 'P1008', 'P1017', 'P2024']);
+  if (
+    err?.name === 'PrismaClientInitializationError' ||
+    dbConnectionCodes.has(err?.code)
+  ) {
+    return res.status(503).json({
+      message: 'Database service is temporarily unavailable.',
+      code: 'DATABASE_UNAVAILABLE',
+    });
+  }
+
   if (process.env.NODE_ENV !== 'test') {
     console.error('Unhandled API error:', err?.message || 'Unknown error');
   }

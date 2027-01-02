@@ -5,33 +5,33 @@
 @layer base {
   html,
   body {
-    background-color: #f8f7f5;
-    color: #292929;
+    background-color: #f4f6f7;
+    color: #122022;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 
-  /* Accessible focus ring matching BizLeap theme */
+  /* Accessible focus ring matching BizLeap #122022 theme */
   :focus-visible {
-    outline: 2px solid #292929;
+    outline: 2px solid #122022;
     outline-offset: 2px;
   }
 }
 
-/* Subtle custom scrollbars for wide tables */
+/* Subtle custom scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f8f7f5;
+  background: #f4f6f7;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d3cfca;
+  background: #cbd3d6;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #b5b0a9;
+  background: #9faab0;
 }

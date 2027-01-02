@@ -34,6 +34,7 @@ import {
 import { leadService } from '../services/leadService';
 import {
   canSetStatusContacted,
+  extractLeadMeta,
   formatDateTime,
   formatRelativeTime,
   getInitials,
@@ -51,6 +52,7 @@ function formatSourceLabel(source: string): string {
 
 interface LeadsPageProps {
   initialStatusFilter?: LeadStatus | 'All';
+  initialSearch?: string;
   refreshToken: number;
   onViewLead: (leadId: string) => void;
   onEditLead: (leadId: string) => void;
@@ -65,6 +67,7 @@ interface LeadsPageProps {
 
 export function LeadsPage({
   initialStatusFilter = 'All',
+  initialSearch = '',
   refreshToken,
   onViewLead,
   onEditLead,
@@ -77,7 +80,7 @@ export function LeadsPage({
   onDeleteLead,
 }: LeadsPageProps) {
   const [filters, setFilters] = useState<LeadListFilters>({
-    search: '',
+    search: initialSearch,
     status: initialStatusFilter,
     source: 'All',
     owner: 'All',
@@ -116,6 +119,16 @@ export function LeadsPage({
       page: 1,
     }));
   }, [initialStatusFilter]);
+
+  useEffect(() => {
+    if (initialSearch !== undefined) {
+      setFilters((prev) => ({
+        ...prev,
+        search: initialSearch,
+        page: 1,
+      }));
+    }
+  }, [initialSearch]);
 
   useEffect(() => {
     let active = true;
@@ -526,6 +539,7 @@ export function LeadsPage({
                     {renderSortIcon('name')}
                   </button>
                 </th>
+                <th className="px-4 py-3.5">Company & Service</th>
                 <th className="px-4 py-3.5">Source</th>
                 <th className="px-4 py-3.5" aria-sort={getAriaSort('status')}>
                   <button
@@ -564,19 +578,19 @@ export function LeadsPage({
             <tbody className="divide-y divide-biz-border text-sm">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-biz-charcoal-muted">
+                  <td colSpan={8} className="px-6 py-12 text-center text-biz-charcoal-muted">
                     Loading leads...
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center">
-                    <p className="text-sm font-medium text-[#6E3B3B]">Unable to load leads</p>
+                  <td colSpan={8} className="px-6 py-12 text-center">
+                    <p className="text-sm font-medium text-[#742C34]">Unable to load leads</p>
                     <p className="mt-1 text-xs text-biz-charcoal-muted">{error}</p>
                     <button
                       type="button"
                       onClick={() => setRetryCount((c) => c + 1)}
-                      className="mt-4 rounded-lg bg-biz-yellow px-3.5 py-1.5 text-xs font-semibold text-biz-charcoal hover:bg-biz-yellow-hover"
+                      className="mt-4 rounded-xl bg-[#122022] px-3.5 py-1.5 text-xs font-semibold text-[#DAF4AA] hover:bg-[#1B2F32]"
                     >
                       Retry
                     </button>
@@ -584,7 +598,7 @@ export function LeadsPage({
                 </tr>
               ) : data.items.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center">
+                  <td colSpan={8} className="px-6 py-12 text-center">
                     <p className="text-sm font-medium text-biz-charcoal">No matching leads found</p>
                     <p className="mt-1 text-xs text-biz-charcoal-muted">
                       Try adjusting your filters or add a new lead to get started.
@@ -614,14 +628,15 @@ export function LeadsPage({
                 data.items.map((lead) => {
                   const lastAct = getLastActivityTimestamp(lead);
                   const overdue = isFollowUpOverdue(lead);
+                  const meta = extractLeadMeta(lead);
                   return (
                     <tr
                       key={lead.id}
-                      className="transition-colors hover:bg-biz-bg/50"
+                      className="transition-colors hover:bg-biz-bg/60"
                     >
                       <td className="px-5 py-4">
                         <div className="flex items-start gap-3">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-biz-beige text-xs font-semibold text-biz-beige-ink">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#122022] text-xs font-semibold text-[#DAF4AA]">
                             {getInitials(lead.name)}
                           </div>
                           <div className="min-w-0">
@@ -636,11 +651,22 @@ export function LeadsPage({
                               <Mail className="h-3 w-3 shrink-0" aria-hidden="true" />
                               <span className="truncate">{lead.email}</span>
                             </div>
-                            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-biz-charcoal-muted">
-                              <Phone className="h-3 w-3 shrink-0" aria-hidden="true" />
-                              <span>{lead.phone}</span>
-                            </div>
+                            {lead.phone && (
+                              <div className="mt-0.5 flex items-center gap-1.5 text-xs text-biz-charcoal-muted">
+                                <Phone className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                <span>{lead.phone}</span>
+                              </div>
+                            )}
                           </div>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-4 text-xs">
+                        <div className="font-medium text-biz-charcoal">
+                          {meta.company || '—'}
+                        </div>
+                        <div className="mt-0.5 text-biz-charcoal-muted">
+                          {meta.service || '—'}
                         </div>
                       </td>
 

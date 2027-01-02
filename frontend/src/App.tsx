@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, RefreshCw } from 'lucide-react';
 import {
   ActivityChannel,
   ActivityType,
@@ -10,12 +9,29 @@ import {
 } from './types/lead';
 import { leadService } from './services/leadService';
 import { generateId } from './utils/leadHelpers';
-import { AppRoute, Layout } from './components/Layout';
+import {
+  AdminProfileSettings,
+  IntegrationConnections,
+  MetaAdsSettings,
+  loadAdminProfileSettings,
+  loadIntegrationConnections,
+  loadMetaAdsSettings,
+  saveAdminProfileSettings,
+  saveIntegrationConnections,
+  saveMetaAdsSettings,
+} from './utils/workspaceSettings';
+import { AppRoute, CommsChannelFilter, Layout } from './components/Layout';
 import { ToastContainer, ToastMessage } from './components/Toast';
 import { DashboardPage } from './pages/DashboardPage';
 import { LeadsPage } from './pages/LeadsPage';
 import { LeadDetailPage } from './pages/LeadDetailPage';
 import { LeadFormPage } from './pages/LeadFormPage';
+import {
+  ActivityTimelineView,
+  AutomationView,
+  ReportsView,
+  SettingsView,
+} from './pages/WorkspaceViews';
 
 interface ParsedHashRoute {
   route: AppRoute;
@@ -32,6 +48,18 @@ function parseHashRoute(): ParsedHashRoute {
   }
   if (hash === '/leads/new') {
     return { route: 'lead-create', leadId: null };
+  }
+  if (hash === '/activity') {
+    return { route: 'activity', leadId: null };
+  }
+  if (hash === '/automation') {
+    return { route: 'automation', leadId: null };
+  }
+  if (hash === '/reports') {
+    return { route: 'reports', leadId: null };
+  }
+  if (hash === '/settings') {
+    return { route: 'settings', leadId: null };
   }
   const editMatch = hash.match(/^\/leads\/([^/]+)\/edit$/);
   if (editMatch) {
@@ -54,6 +82,14 @@ function buildHash(route: AppRoute, leadId?: string | null): string {
       return leadId ? `#/leads/${encodeURIComponent(leadId)}` : '#/leads';
     case 'lead-edit':
       return leadId ? `#/leads/${encodeURIComponent(leadId)}/edit` : '#/leads';
+    case 'activity':
+      return '#/activity';
+    case 'automation':
+      return '#/automation';
+    case 'reports':
+      return '#/reports';
+    case 'settings':
+      return '#/settings';
     case 'dashboard':
     default:
       return '#/dashboard';
@@ -71,7 +107,18 @@ export function App() {
   const [directLead, setDirectLead] = useState<Lead | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [leadsStatusFilter, setLeadsStatusFilter] = useState<LeadStatus | 'All'>('All');
+  const [activityChannelFilter, setActivityChannelFilter] = useState<CommsChannelFilter>('all');
+  const [globalSearchQuery, setGlobalSearchQuery] = useState('');
   const [refreshToken, setRefreshToken] = useState(0);
+  const [metaAdsSettings, setMetaAdsSettings] = useState<MetaAdsSettings>(() =>
+    loadMetaAdsSettings()
+  );
+  const [adminProfile, setAdminProfile] = useState<AdminProfileSettings>(() =>
+    loadAdminProfileSettings()
+  );
+  const [integrations, setIntegrations] = useState<IntegrationConnections>(() =>
+    loadIntegrationConnections()
+  );
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const pushToast = useCallback((title: string, type: ToastMessage['type'] = 'success') => {
@@ -171,8 +218,29 @@ export function App() {
   const handleNavigate = (nextRoute: AppRoute) => {
     if (nextRoute === 'leads') {
       setLeadsStatusFilter('All');
+      setGlobalSearchQuery('');
+    }
+    if (nextRoute === 'activity') {
+      setActivityChannelFilter('all');
     }
     navigateTo(nextRoute, nextRoute === 'lead-create' ? null : undefined);
+  };
+
+  const handleNavigateQualified = () => {
+    setLeadsStatusFilter('Converted');
+    setGlobalSearchQuery('');
+    navigateTo('leads');
+  };
+
+  const handleNavigateComms = (channel: CommsChannelFilter) => {
+    setActivityChannelFilter(channel);
+    navigateTo('activity');
+  };
+
+  const handleGlobalSearch = (query: string) => {
+    setLeadsStatusFilter('All');
+    setGlobalSearchQuery(query);
+    navigateTo('leads');
   };
 
   const handleViewLead = (leadId: string) => {
@@ -288,70 +356,62 @@ export function App() {
     }
   };
 
-  const pageMeta: Record<AppRoute, { title: string; subtitle: string }> = {
-    dashboard: {
-      title: 'Dashboard',
-      subtitle: 'Lead pipeline overview, follow-ups due soon, and recent activity.',
-    },
-    leads: {
-      title: 'Leads',
-      subtitle: 'Search, filter, assign, and manage follow-up automation across all leads.',
-    },
-    'lead-detail': {
-      title: selectedLead ? selectedLead.name : 'Lead Detail',
-      subtitle: 'Contact details, status controls, consent, automation state, and timeline.',
-    },
-    'lead-create': {
-      title: 'Add Lead',
-      subtitle: 'Capture a new website or social lead with explicit channel consent.',
-    },
-    'lead-edit': {
-      title: 'Edit Lead',
-      subtitle: selectedLead ? `Updating ${selectedLead.name}` : 'Update lead details.',
-    },
+  const handleSaveMetaAdsSettings = (next: MetaAdsSettings) => {
+    const saved = saveMetaAdsSettings(next);
+    setMetaAdsSettings(saved);
+    pushToast('Meta Ads spending settings saved.');
   };
 
-  const headerActions =
-    route === 'dashboard' || route === 'leads' ? (
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => bumpRefresh()}
-          disabled={loadingLeads}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-biz-border bg-white px-3 py-2 text-sm font-medium text-biz-charcoal transition-colors hover:bg-biz-bg disabled:opacity-60"
-          title="Refresh leads from backend"
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${loadingLeads ? 'animate-spin' : ''}`}
-            aria-hidden="true"
-          />
-          <span className="hidden sm:inline">Refresh</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => handleNavigate('lead-create')}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-biz-yellow px-3.5 py-2 text-sm font-semibold text-biz-charcoal shadow-sm transition-colors hover:bg-biz-yellow-hover"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>New Lead</span>
-        </button>
-      </div>
-    ) : undefined;
+  const handleSaveAdminProfile = (next: AdminProfileSettings) => {
+    const saved = saveAdminProfileSettings(next);
+    setAdminProfile(saved);
+    pushToast('Contact details updated.');
+  };
+
+  const handleSaveIntegrations = (next: IntegrationConnections) => {
+    const saved = saveIntegrationConnections(next);
+    setIntegrations(saved);
+    pushToast('Integration settings updated.');
+  };
+
+  const pageMeta: Record<AppRoute, { title: string }> = {
+    dashboard: { title: 'My Activity' },
+    leads: { title: leadsStatusFilter === 'Converted' ? 'Converted Leads' : 'Leads List' },
+    'lead-detail': { title: selectedLead ? selectedLead.name : 'Lead Detail' },
+    'lead-create': { title: 'Add Lead' },
+    'lead-edit': { title: selectedLead ? `Edit: ${selectedLead.name}` : 'Edit Lead' },
+    activity: {
+      title:
+        activityChannelFilter === 'all'
+          ? 'Timeline'
+          : `${activityChannelFilter} Communications`,
+    },
+    automation: { title: 'Overview & Automation' },
+    reports: { title: 'My Stats' },
+    settings: { title: 'Settings & Integrations' },
+  };
 
   return (
     <>
       <Layout
         activeRoute={route}
+        leadsFilterStatus={leadsStatusFilter}
+        activityChannelFilter={activityChannelFilter}
         onNavigate={handleNavigate}
+        onNavigateQualified={handleNavigateQualified}
+        onNavigateComms={handleNavigateComms}
+        onGlobalSearch={handleGlobalSearch}
         totalLeads={metrics?.totalLeads ?? leads.length}
         pageTitle={pageMeta[route].title}
-        pageSubtitle={pageMeta[route].subtitle}
-        headerActions={headerActions}
       >
         {route === 'dashboard' && (
           <DashboardPage
             leads={leads}
             metrics={metrics}
+            metaAdsSettings={metaAdsSettings}
+            adminProfile={adminProfile}
+            onSaveMetaAdsSettings={handleSaveMetaAdsSettings}
+            onSaveAdminProfile={handleSaveAdminProfile}
             loading={loadingLeads}
             error={loadError}
             onRetry={loadDashboardData}
@@ -365,6 +425,7 @@ export function App() {
         {route === 'leads' && (
           <LeadsPage
             initialStatusFilter={leadsStatusFilter}
+            initialSearch={globalSearchQuery}
             refreshToken={refreshToken}
             onViewLead={handleViewLead}
             onEditLead={handleEditLead}
@@ -393,7 +454,7 @@ export function App() {
         )}
 
         {route === 'lead-detail' && !selectedLead && (
-          <div className="rounded-xl border border-biz-border bg-white p-10 text-center shadow-card">
+          <div className="rounded-3xl border border-biz-border bg-white p-10 text-center shadow-card">
             <p className="text-sm font-semibold text-biz-charcoal">
               {loadingDetail ? 'Loading lead details...' : 'Lead not found'}
             </p>
@@ -401,7 +462,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => handleNavigate('leads')}
-                className="mt-4 rounded-lg bg-biz-yellow px-4 py-2 text-sm font-semibold text-biz-charcoal"
+                className="mt-4 rounded-xl bg-[#122022] px-4 py-2 text-xs font-semibold text-[#DAF4AA]"
               >
                 Return to Leads
               </button>
@@ -423,6 +484,33 @@ export function App() {
             initialLead={selectedLead}
             onCancel={() => handleViewLead(selectedLead.id)}
             onSubmit={handleSaveEditedLead}
+          />
+        )}
+
+        {route === 'activity' && (
+          <ActivityTimelineView
+            leads={leads}
+            initialChannel={activityChannelFilter}
+            onChannelChange={setActivityChannelFilter}
+            onViewLead={handleViewLead}
+          />
+        )}
+
+        {route === 'automation' && (
+          <AutomationView
+            leads={leads}
+            onViewLead={handleViewLead}
+            onPauseAutomation={handlePauseAutomation}
+            onResumeAutomation={handleResumeAutomation}
+          />
+        )}
+
+        {route === 'reports' && <ReportsView leads={leads} metrics={metrics} />}
+
+        {route === 'settings' && (
+          <SettingsView
+            integrations={integrations}
+            onSaveIntegrations={handleSaveIntegrations}
           />
         )}
       </Layout>

@@ -118,3 +118,32 @@ export function getInitials(name: string): string {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
+
+export function extractLeadMeta(lead: Lead): {
+  company: string | null;
+  service: string | null;
+} {
+  let company: string | null = null;
+  let service: string | null = null;
+
+  for (const act of lead.activities) {
+    const meta = act.metadata as Record<string, unknown> | undefined;
+    if (!company && typeof meta?.companyName === 'string' && meta.companyName.trim()) {
+      company = meta.companyName.trim();
+    }
+    if (!service && typeof meta?.service === 'string' && meta.service.trim()) {
+      service = meta.service.trim();
+    }
+  }
+
+  if (!company && lead.message) {
+    const m = lead.message.match(/(?:^|·|\n)\s*Company:\s*([^·\n]+)/i);
+    if (m?.[1]?.trim()) company = m[1].trim();
+  }
+  if (!service && lead.message) {
+    const m = lead.message.match(/(?:^|·|\n)\s*Service:\s*([^·\n]+)/i);
+    if (m?.[1]?.trim()) service = m[1].trim();
+  }
+
+  return { company, service };
+}

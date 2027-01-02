@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { createApp } from '../src/app.js';
 import { disconnectPrisma, prisma } from '../src/config/prisma.js';
+import { errorHandler } from '../src/middleware/errorMiddleware.js';
 
 let server;
 let baseUrl;
@@ -296,7 +297,7 @@ describe('BizLeap CRM Backend API Integration Tests', () => {
     assert.equal(afterLogout.status, 401);
   });
 
-  it('rejects n8n ingestion without valid x-n8n-secret or with invalid payload', async () => {
+  it('rejects n8n ingestion without valid x-n8n-secret, with invalid email, or missing contact info', async () => {
     const missingSecret = await api('/api/integrations/n8n/leads', {
       method: 'POST',
       body: JSON.stringify({
@@ -306,17 +307,57 @@ describe('BizLeap CRM Backend API Integration Tests', () => {
     });
     assert.equal(missingSecret.status, 401);
 
-    const invalidPayload = await api('/api/integrations/n8n/leads', {
+    const wrongSecret = await api('/api/integrations/n8n/leads', {
+      method: 'POST',
+      headers: { 'x-n8n-secret': 'wrong-secret-value' },
+      body: JSON.stringify({
+        contactName: 'Wrong Secret Lead',
+        email: 'wrongsecret@example.com',
+      }),
+    });
+    assert.equal(wrongSecret.status, 401);
+
+    const invalidEmail = await api('/api/integrations/n8n/leads', {
       method: 'POST',
       headers: { 'x-n8n-secret': process.env.N8N_WEBHOOK_SECRET },
       body: JSON.stringify({
+        contactName: 'Bad Email',
         email: 'not-an-email',
       }),
     });
-    assert.equal(invalidPayload.status, 400);
+    assert.equal(invalidEmail.status, 400);
+
+    const missingContact = await api('/api/integrations/n8n/leads', {
+      method: 'POST',
+      headers: { 'x-n8n-secret': process.env.N8N_WEBHOOK_SECRET },
+      body: JSON.stringify({
+        email: 'missingcontact@example.com',
+      }),
+    });
+    assert.equal(missingContact.status, 400);
   });
 
-  it('ingests a new n8n lead, normalizes email, deduplicates repeats, and enforces Interested status', async () => {
+  it('returns 503 DATABASE_UNAVAILABLE on database connection failure', () => {
+    let statusCode = 0;
+    let jsonBody = null;
+    const mockRes = {
+      status(code) {
+        statusCode = code;
+        return this;
+      },
+      json(body) {
+        jsonBody = body;
+      },
+    };
+
+    const dbErr = new Error('Can not reach database server');
+    dbErr.name = 'PrismaClientInitializationError';
+    errorHandler(dbErr, {}, mockRes, () => {});
+    assert.equal(statusCode, 503);
+    assert.equal(jsonBody.code, 'DATABASE_UNAVAILABLE');
+  });
+
+  it('ingests a new n8n lead, normalizes email, deduplicates repeats, and exposes it to CRM APIs', async () => {
     const uniqueEmail = `N8N.Lead.${Date.now()}@Example.COM`;
     const ingestRes = await api('/api/integrations/n8n/leads', {
       method: 'POST',
@@ -330,7 +371,7 @@ describe('BizLeap CRM Backend API Integration Tests', () => {
         source: 'Gmail',
         channel: 'Email',
         message: 'Looking for a quote on redesigning our site.',
-        emailConsent: true,
+        emailConsent: false,
         whatsappConsent: false,
         outboundSent: false,
       }),
@@ -339,9 +380,29 @@ describe('BizLeap CRM Backend API Integration Tests', () => {
     assert.equal(ingestRes.body.deduplicated, false);
     assert.equal(ingestRes.body.status, 'Interested');
     assert.equal(ingestRes.body.lead.email, uniqueEmail.toLowerCase());
-    assert.equal(ingestRes.body.lead.emailConsent, true);
+    assert.equal(ingestRes.body.lead.emailConsent, false);
     assert.equal(ingestRes.body.lead.whatsappConsent, false);
     createdN8nLeadId = ingestRes.body.leadId;
+
+    // Verify CRM API visibility (Leads Directory, Lead Detail, Dashboard Metrics)
+    const listRes = await api(`/api/leads?search=${encodeURIComponent(uniqueEmail.toLowerCase())}`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(listRes.status, 200);
+    assert.ok(listRes.body.items.some((l) => l.id === createdN8nLeadId));
+
+    const detailRes = await api(`/api/leads/${createdN8nLeadId}`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(detailRes.status, 200);
+    assert.equal(detailRes.body.source, 'Gmail');
+    assert.ok(detailRes.body.activities.length >= 1);
+
+    const metricsRes = await api('/api/dashboard/metrics', {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(metricsRes.status, 200);
+    assert.ok(metricsRes.body.totalLeads >= 1);
 
     const dupRes = await api('/api/integrations/n8n/leads', {
       method: 'POST',
